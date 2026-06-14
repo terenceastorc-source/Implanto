@@ -4,6 +4,10 @@ streamlit>=1.31
 # Moteur de modeles de documents
 Jinja2>=3.1
 
-# Generation PDF (optionnelle : si l'installation echoue, l'outil bascule
-# automatiquement en HTML, qui reste imprimable en PDF depuis le navigateur)
-weasyprint>=60 ; platform_system != "Windows"
+# Generation PDF (OPTIONNELLE) :
+# - En LOCAL, pour activer l'export PDF natif, installer weasyprint :
+#       pip install "weasyprint>=60"
+#   (necessite les librairies systeme pango/cairo)
+# - Volontairement ABSENT de ce fichier pour que le deploiement en ligne
+#   (Streamlit Cloud) reussisse sans librairies systeme. L'outil bascule
+#   alors automatiquement en HTML, imprimable en PDF depuis le navigateur.
