@@ -1,0 +1,48 @@
+{# =====================================================================
+   INSTRUCTIONS POST-OPERATOIRES
+   Variables communes : patient_nom_complet, date_chirurgie, dents, cabinet_telephone.
+   Variable specifique : consignes_specifiques.
+   ===================================================================== #}
+{% extends "_base.html.j2" %}
+{% block titre_page %}Instructions post-operatoires{% endblock %}
+{% block contenu %}
+<h1>Instructions post-operatoires</h1>
+
+<div class="bloc-patient">
+  <strong>Patient :</strong> {{ patient_nom_complet }}<br>
+  <strong>Intervention du :</strong> {{ date_chirurgie or date_jour }}<br>
+  <strong>Dent(s) / secteur :</strong> {{ dents or "a preciser" }}
+</div>
+
+<h2>Les premieres heures</h2>
+<ul>
+  <li>Mordez doucement la compresse pendant 1 a 2 heures pour favoriser l'arret du saignement.</li>
+  <li>Appliquez du froid (poche de glace) sur la joue par periodes de 15 minutes pour limiter l'oedeme.</li>
+  <li>Ne crachez pas, ne rincez pas energiquement et ne consommez pas de boisson chaude le premier jour.</li>
+</ul>
+
+<h2>Les premiers jours</h2>
+<ul>
+  <li>Privilegiez une alimentation tiede et molle, en evitant la zone operee.</li>
+  <li>Reprenez un brossage doux des le lendemain, en evitant les sutures.</li>
+  <li>Realisez les bains de bouche prescrits, sans rincer trop fort.</li>
+  <li>Evitez le tabac, l'alcool, le sport intense et l'exposition a la chaleur.</li>
+  <li>Respectez la prescription (antalgiques, antibiotiques) et n'arretez pas l'antibiotique avant la fin.</li>
+</ul>
+
+<h2>Quand recontacter le cabinet</h2>
+<ul>
+  <li>Saignement abondant et persistant.</li>
+  <li>Douleur intense non calmee par les antalgiques.</li>
+  <li>Fievre, gonflement important ou qui augmente apres 72 heures.</li>
+  <li>Mobilite anormale ou perte de la prothese provisoire.</li>
+</ul>
+
+{% if consignes_specifiques %}
+<h2>Consignes specifiques</h2>
+<p class="pre">{{ consignes_specifiques }}</p>
+{% endif %}
+
+<p class="mention">En cas d'urgence, contactez le cabinet au {{ cabinet_telephone }}.
+Ces consignes completent, sans les remplacer, les recommandations de votre praticien.</p>
+{% endblock %}

@@ -1,0 +1,60 @@
+{# Gabarit commun a tous les documents. Le style ci-dessous est pense pour une
+   impression propre au format A4. Modifiez-le pour changer l'apparence de TOUS
+   les documents en une seule fois. #}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>{% block titre_page %}Document{% endblock %}</title>
+  <style>
+    @page { size: A4; margin: 20mm; }
+    body { font-family: "Helvetica", "Arial", sans-serif; color: #1a1a1a; font-size: 12px; line-height: 1.5; }
+    .entete { display: flex; justify-content: space-between; border-bottom: 2px solid #2c3e7a; padding-bottom: 10px; margin-bottom: 20px; }
+    .entete .cabinet { font-weight: bold; font-size: 14px; color: #2c3e7a; }
+    .entete .coord { font-size: 11px; color: #555; }
+    h1 { font-size: 18px; color: #2c3e7a; margin: 0 0 16px; }
+    h2 { font-size: 14px; color: #2c3e7a; margin: 18px 0 6px; border-bottom: 1px solid #ddd; padding-bottom: 2px; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+    th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+    th { background: #eef1f8; }
+    td.num { text-align: right; }
+    .bloc-patient { background: #f7f8fc; border: 1px solid #e1e5f0; padding: 10px 14px; margin-bottom: 16px; }
+    .total { font-weight: bold; }
+    .signature { margin-top: 40px; display: flex; justify-content: space-between; }
+    .signature .case { width: 45%; }
+    .signature .ligne { border-top: 1px solid #333; margin-top: 50px; padding-top: 4px; font-size: 11px; }
+    .ref { font-size: 10px; color: #2c3e7a; margin-bottom: 12px; text-align: right; }
+    .pied { margin-top: 30px; font-size: 10px; color: #777; border-top: 1px solid #eee; padding-top: 8px; }
+    .pied .avert { font-style: italic; margin-top: 4px; }
+    .mention { font-size: 10px; color: #777; font-style: italic; }
+    ul.checklist { list-style: none; padding-left: 0; }
+    ul.checklist li { margin: 4px 0; }
+    ul.checklist li::before { content: "\2610"; margin-right: 8px; }
+    .pre { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="entete">
+    <div>
+      <div class="cabinet">{{ cabinet_nom }}</div>
+      <div class="coord">{{ praticien_nom }} - {{ praticien_titre }}</div>
+    </div>
+    <div class="coord" style="text-align:right">
+      {{ cabinet_adresse }}<br>
+      Tel : {{ cabinet_telephone }}<br>
+      {{ cabinet_email }}
+    </div>
+  </div>
+
+  {# Reference administrative du dossier, presente sur chaque document. #}
+  {% if reference_dossier %}<div class="ref">Reference : {{ reference_dossier }}</div>{% endif %}
+
+  {% block contenu %}{% endblock %}
+
+  <div class="pied">
+    {{ cabinet_nom }} - Document genere le {{ date_generation | default(date_jour) }}
+    - Reference {{ reference_dossier | default("-") }} - Outil v{{ version_outil | default("") }}
+    <div class="avert">{{ avertissement | default("Document administratif a verifier par le praticien. Ne remplace pas le jugement clinique.") }}</div>
+  </div>
+</body>
+</html>

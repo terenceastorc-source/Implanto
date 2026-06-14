@@ -1,0 +1,71 @@
+{# =====================================================================
+   CONSENTEMENT ECLAIRE
+   Variables communes : patient_nom_complet, patient_date_naissance, dents,
+     actes_prevus, etapes, praticien_nom (+ en-tete/pied via _base.html.j2).
+   ===================================================================== #}
+{% extends "_base.html.j2" %}
+{% block titre_page %}Consentement eclaire{% endblock %}
+{% block contenu %}
+<h1>Consentement eclaire - Chirurgie implantaire</h1>
+
+<div class="bloc-patient">
+  <strong>Patient :</strong> {{ patient_nom_complet }}<br>
+  {% if patient_date_naissance %}<strong>Ne(e) le :</strong> {{ patient_date_naissance }}<br>{% endif %}
+  <strong>Dent(s) / secteur concerne(s) :</strong> {{ dents or "a preciser" }}<br>
+  <strong>Actes envisages :</strong> {{ actes_prevus or "a preciser" }}
+</div>
+
+<h2>Information delivree</h2>
+<p>
+  Le praticien {{ praticien_nom }} m'a explique la nature et le deroulement du traitement
+  implantaire envisage concernant la (les) dent(s) : <strong>{{ dents or "a preciser" }}</strong>.
+  Les etapes prevues sont : {{ etapes or actes_prevus or "a preciser" }}.
+</p>
+
+<h2>Benefices attendus</h2>
+<p>
+  Le remplacement de la (des) dent(s) absente(s) ou condamnee(s) par une solution implantaire
+  vise a restaurer la fonction masticatoire et l'esthetique, en preservant les dents voisines.
+</p>
+
+<h2>Risques et complications possibles</h2>
+<p>
+  J'ai ete informe(e) que, comme tout acte chirurgical, ce traitement comporte des risques :
+  douleurs, oedeme, hematome, saignement, infection, retard ou absence de cicatrisation,
+  echec d'osteointegration de l'implant, atteinte transitoire ou exceptionnellement durable
+  d'un nerf (sensibilite de la levre, du menton ou de la langue), communication
+  bucco-sinusienne pour le secteur maxillaire posterieur. Le tabac, certaines pathologies
+  et une hygiene insuffisante augmentent le risque d'echec.
+</p>
+
+<h2>Alternatives therapeutiques</h2>
+<p>
+  Les alternatives possibles m'ont ete presentees (prothese amovible, bridge conventionnel,
+  abstention) ainsi que leurs avantages et inconvenients respectifs.
+</p>
+
+<h2>Engagement du patient</h2>
+<p>
+  Je m'engage a respecter les consignes pre et post-operatoires, a signaler tout antecedent
+  medical ou traitement en cours, et a assurer le suivi necessaire au bon resultat du
+  traitement.
+</p>
+
+<p>
+  J'ai pu poser toutes mes questions et recevoir des reponses comprehensibles. Je dispose
+  d'un delai de reflexion et reste libre de retirer mon consentement a tout moment.
+</p>
+
+<div class="signature">
+  <div class="case">
+    <div>Le praticien</div>
+    <div>{{ praticien_nom }}</div>
+    <div class="ligne">Signature</div>
+  </div>
+  <div class="case">
+    <div>Le patient : "Lu et approuve, je consens au traitement"</div>
+    <div>{{ patient_nom_complet }}</div>
+    <div class="ligne">Date et signature</div>
+  </div>
+</div>
+{% endblock %}

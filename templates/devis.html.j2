@@ -1,0 +1,70 @@
+{# =====================================================================
+   DEVIS IMPLANTAIRE
+   Variables communes : patient_nom_complet, patient_date_naissance, dents,
+     date_jour, praticien_nom (+ en-tete/pied via _base.html.j2).
+   Variables specifiques (saisies a la generation) :
+     lignes (liste de {libelle, dent, honoraires, base_remboursement}),
+     total_honoraires, total_base, validite_jours.
+   ===================================================================== #}
+{% extends "_base.html.j2" %}
+{% block titre_page %}Devis implantaire{% endblock %}
+{% block contenu %}
+<h1>Devis - Traitement implantaire</h1>
+
+<div class="bloc-patient">
+  <strong>Patient :</strong> {{ patient_nom_complet }}<br>
+  {% if patient_date_naissance %}<strong>Ne(e) le :</strong> {{ patient_date_naissance }}<br>{% endif %}
+  <strong>Dent(s) concernee(s) :</strong> {{ dents or "a preciser" }}<br>
+  <strong>Date du devis :</strong> {{ date_jour }}
+</div>
+
+<h2>Detail des actes proposes</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Acte</th>
+      <th>Dent</th>
+      <th>Honoraires (EUR)</th>
+      <th>Base de remboursement (EUR)</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for ligne in lignes | default([]) %}
+    <tr>
+      <td>{{ ligne.libelle }}</td>
+      <td>{{ ligne.dent }}</td>
+      <td class="num">{{ "%.2f"|format(ligne.honoraires|float) }}</td>
+      <td class="num">{{ "%.2f"|format(ligne.base_remboursement|float) if ligne.base_remboursement else "-" }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4">Aucun acte renseigne.</td></tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr class="total">
+      <td colspan="2">Total honoraires</td>
+      <td class="num">{{ "%.2f"|format(total_honoraires | default(0) | float) }}</td>
+      <td class="num">{{ "%.2f"|format(total_base | float) if total_base else "-" }}</td>
+    </tr>
+  </tfoot>
+</table>
+
+<p class="mention">
+  Ce devis est etabli conformement aux obligations d'information du chirurgien-dentiste.
+  Il est valable {{ validite_jours | default(180) }} jours a compter de sa date d'edition.
+  Les honoraires correspondent a des actes non pris en charge ou partiellement pris en charge
+  par l'Assurance Maladie. Aucun acte ne sera realise sans accord prealable du patient.
+</p>
+
+<div class="signature">
+  <div class="case">
+    <div>Le praticien</div>
+    <div>{{ praticien_nom }}</div>
+    <div class="ligne">Signature</div>
+  </div>
+  <div class="case">
+    <div>Le patient (mention "devis recu avant execution")</div>
+    <div class="ligne">Date et signature</div>
+  </div>
+</div>
+{% endblock %}

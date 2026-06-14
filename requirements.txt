@@ -1,0 +1,9 @@
+# Interface web locale
+streamlit>=1.31
+
+# Moteur de modeles de documents
+Jinja2>=3.1
+
+# Generation PDF (optionnelle : si l'installation echoue, l'outil bascule
+# automatiquement en HTML, qui reste imprimable en PDF depuis le navigateur)
+weasyprint>=60 ; platform_system != "Windows"

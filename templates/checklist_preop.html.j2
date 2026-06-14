@@ -1,0 +1,51 @@
+{# =====================================================================
+   CHECKLIST ADMINISTRATIVE AVANT CHIRURGIE
+   Variables communes : patient_nom_complet, dents, date_chirurgie, statut.
+   ===================================================================== #}
+{% extends "_base.html.j2" %}
+{% block titre_page %}Checklist administrative avant chirurgie{% endblock %}
+{% block contenu %}
+<h1>Checklist administrative avant chirurgie</h1>
+
+<div class="bloc-patient">
+  <strong>Patient :</strong> {{ patient_nom_complet }}<br>
+  <strong>Dent(s) / secteur :</strong> {{ dents or "a preciser" }}<br>
+  <strong>Intervention prevue le :</strong> {{ date_chirurgie or "a confirmer" }}<br>
+  <strong>Statut du dossier :</strong> {{ statut }}
+</div>
+
+<h2>Dossier patient</h2>
+<ul class="checklist">
+  <li>Coordonnees patient a jour (telephone, email)</li>
+  <li>Questionnaire medical rempli et signe</li>
+  <li>Antecedents et traitements en cours verifies</li>
+  <li>Allergies notees</li>
+</ul>
+
+<h2>Documents reglementaires</h2>
+<ul class="checklist">
+  <li>Devis remis et signe par le patient</li>
+  <li>Consentement eclaire signe</li>
+  <li>Plan de traitement valide</li>
+  <li>Accord de prise en charge / mutuelle si applicable</li>
+</ul>
+
+<h2>Examens et planification</h2>
+<ul class="checklist">
+  <li>Imagerie (panoramique / cone beam) disponible</li>
+  <li>Guide chirurgical prepare si necessaire</li>
+  <li>Materiel implantaire commande et recu (tracabilite)</li>
+  <li>Prescription pre-operatoire remise</li>
+</ul>
+
+<h2>Logistique du rendez-vous</h2>
+<ul class="checklist">
+  <li>Date et duree du bloc confirmees</li>
+  <li>Instructions pre-operatoires transmises au patient</li>
+  <li>Rendez-vous de controle post-operatoire planifie</li>
+  <li>Accompagnant prevu si sedation</li>
+</ul>
+
+<p class="mention">Cette checklist est un support d'organisation administrative. Elle ne se
+substitue pas a l'evaluation clinique du praticien.</p>
+{% endblock %}

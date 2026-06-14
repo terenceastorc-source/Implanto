@@ -1,0 +1,35 @@
+{# =====================================================================
+   COMPTE RENDU OPERATOIRE
+   Variables communes : patient_nom_complet, patient_date_naissance, dents,
+     actes_prevus, date_chirurgie, praticien_nom.
+   Variables specifiques : anesthesie, deroulement, materiel, suites.
+   ===================================================================== #}
+{% extends "_base.html.j2" %}
+{% block titre_page %}Compte rendu operatoire{% endblock %}
+{% block contenu %}
+<h1>Compte rendu operatoire</h1>
+
+<div class="bloc-patient">
+  <strong>Patient :</strong> {{ patient_nom_complet }}<br>
+  {% if patient_date_naissance %}<strong>Ne(e) le :</strong> {{ patient_date_naissance }}<br>{% endif %}
+  <strong>Date de l'intervention :</strong> {{ date_chirurgie or date_jour }}<br>
+  <strong>Praticien :</strong> {{ praticien_nom }}
+</div>
+
+<h2>Indication</h2>
+<p>Dent(s) / secteur : <strong>{{ dents or "a preciser" }}</strong>. Actes realises : {{ actes_prevus or "a preciser" }}.</p>
+
+<h2>Anesthesie</h2>
+<p class="pre">{{ anesthesie | default("Anesthesie locale.") }}</p>
+
+<h2>Deroulement de l'intervention</h2>
+<p class="pre">{{ deroulement | default("A completer : incision, decollement, forage, pose d'implant(s), couple d'insertion, sutures...") }}</p>
+
+<h2>Materiel implante</h2>
+<p class="pre">{{ materiel | default("A completer : marque, reference, diametre, longueur, numero de lot (tracabilite).") }}</p>
+
+<h2>Suites et consignes</h2>
+<p class="pre">{{ suites | default("Prescription remise, consignes post-operatoires expliquees, controle a prevoir.") }}</p>
+
+<p style="margin-top:30px">{{ praticien_nom }}<br>{{ praticien_titre }}</p>
+{% endblock %}

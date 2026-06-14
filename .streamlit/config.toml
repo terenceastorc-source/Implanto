@@ -1,0 +1,15 @@
+# Configuration Streamlit orientee confidentialite (cabinet dentaire).
+# Aucune statistique d'usage n'est transmise a l'exterieur.
+
+[browser]
+# Desactive l'envoi de statistiques d'utilisation a Streamlit.
+gatherUsageStats = false
+
+[server]
+# L'application n'ecoute que sur la machine locale.
+address = "localhost"
+headless = true
+
+[runner]
+# Affiche les erreurs eventuelles dans l'interface pour faciliter le diagnostic.
+fastReruns = true

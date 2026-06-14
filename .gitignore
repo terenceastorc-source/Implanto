@@ -1,0 +1,52 @@
+# =====================================================================
+# DONNEES PATIENTS SENSIBLES : ne JAMAIS versionner / partager
+# =====================================================================
+/data/
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+parametres_cabinet.json
+
+# Sauvegardes
+/data/backups/
+*.bak
+
+# Documents generes
+/data/documents/
+
+# =====================================================================
+# Python
+# =====================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+ENV/
+
+# Outils de test / cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# =====================================================================
+# Editeurs / OS
+# =====================================================================
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~

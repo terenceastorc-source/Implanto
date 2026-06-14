@@ -1,0 +1,176 @@
+"""Tests : couche donnees, generation de documents, sauvegardes, confidentialite.
+
+Lancement :  pytest
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import sys
+from pathlib import Path
+
+import pytest
+
+# Permet d'importer le paquet "core" quand pytest est lance depuis la racine.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from core import backup as bk
+from core import config, documents as docgen
+from core.database import init_db
+from core.models import Cas, Patient
+from core import repository as repo
+
+
+@pytest.fixture()
+def db(tmp_path):
+    """Base SQLite temporaire isolee pour chaque test."""
+    db_path = tmp_path / "test.db"
+    init_db(db_path)
+    return db_path
+
+
+# --- Patients / cas ---------------------------------------------------------
+
+def test_creation_patient(db):
+    pid = repo.create_patient(
+        Patient(nom="Test", prenom="Patient", telephone="0102030405"), db_path=db
+    )
+    patient = repo.get_patient(pid, db_path=db)
+    assert patient is not None
+    assert patient.nom_complet == "Patient Test"
+    assert len(repo.list_patients(db_path=db)) == 1
+
+
+def test_creation_cas_implantaire(db):
+    pid = repo.create_patient(Patient(nom="Doe", prenom="Jane"), db_path=db)
+    cid = repo.create_cas(
+        Cas(patient_id=pid, dents="36", actes_prevus="Pose d'implant"), db_path=db
+    )
+    cas = repo.get_cas(cid, db_path=db)
+    assert cas.dents == "36"
+    assert len(repo.list_cas(patient_id=pid, db_path=db)) == 1
+
+
+def test_suppression_patient_cascade(db):
+    pid = repo.create_patient(Patient(nom="A", prenom="B"), db_path=db)
+    repo.create_cas(Cas(patient_id=pid, dents="11"), db_path=db)
+    repo.delete_patient(pid, db_path=db)
+    assert repo.list_cas(patient_id=pid, db_path=db) == []
+
+
+def test_statistiques_par_statut(db):
+    pid = repo.create_patient(Patient(nom="Stat", prenom="Test"), db_path=db)
+    repo.create_cas(Cas(patient_id=pid, dents="11", statut="A preparer"), db_path=db)
+    repo.create_cas(Cas(patient_id=pid, dents="21", statut="Chirurgie prevue"), db_path=db)
+    stats = repo.compter_cas_par_statut(db_path=db)
+    assert stats.get("A preparer") == 1
+    assert stats.get("Chirurgie prevue") == 1
+
+
+# --- Generation de documents ------------------------------------------------
+
+def test_generation_document_html_remplace_les_variables():
+    patient = Patient(id=1, nom="Martin", prenom="Claire", date_naissance="12/04/1971")
+    cas = Cas(id=1, patient_id=1, dents="36", actes_prevus="Pose d'implant")
+    contexte = docgen.build_context(patient, cas, settings=config.DEFAULT_SETTINGS)
+    html = docgen.render_html("consentement", contexte)
+    assert "Claire Martin" in html
+    assert "36" in html
+    assert "{{" not in html  # aucune variable non resolue
+
+
+def test_reference_dossier_et_avertissement_dans_document():
+    patient = Patient(id=2, nom="Dubois", prenom="Hugo")
+    cas = Cas(id=3, patient_id=2, dents="11")
+    contexte = docgen.build_context(patient, cas, settings=config.DEFAULT_SETTINGS)
+    html = docgen.render_html("checklist_preop", contexte)
+    assert "DOSSIER-0002-CAS-0003" in html
+    assert "ne remplace pas le jugement" in html.lower()
+    assert config.APP_VERSION in html
+
+
+def test_generation_devis_avec_lignes(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DOCUMENTS_DIR", tmp_path / "documents")
+    patient = Patient(id=2, nom="Dubois", prenom="Hugo")
+    cas = Cas(id=2, patient_id=2, dents="11", actes_prevus="Pose d'implant")
+    extra = {
+        "lignes": [{"libelle": "Pose d'implant", "dent": "11",
+                    "honoraires": 1200, "base_remboursement": 0}],
+        "total_honoraires": 1200, "total_base": 0,
+    }
+    res = docgen.generer_document(
+        patient, cas, "devis", settings=config.DEFAULT_SETTINGS, extra=extra
+    )
+    assert Path(res["html_path"]).exists()
+    assert "1200.00" in Path(res["html_path"]).read_text(encoding="utf-8")
+
+
+def test_variables_manquantes_ne_cassent_pas_la_generation():
+    """Un contexte minimal (sans les variables specifiques) doit rendre sans erreur."""
+    patient = Patient(id=3, nom="Nom", prenom="Prenom")
+    cas = Cas(id=3, patient_id=3, dents="26", actes_prevus="Greffe osseuse")
+    contexte = docgen.build_context(patient, cas, settings=config.DEFAULT_SETTINGS)
+    for type_doc in docgen.list_templates():
+        html = docgen.render_html(type_doc, contexte)  # devis sans 'lignes', etc.
+        assert "<html" in html.lower()
+
+
+# --- Sauvegardes ------------------------------------------------------------
+
+def test_backup_cree_un_fichier(tmp_path):
+    db_path = tmp_path / "cabinet.db"
+    backups = tmp_path / "backups"
+    init_db(db_path)
+    repo.create_patient(Patient(nom="Sauv", prenom="Garde"), db_path=db_path)
+
+    chemin = bk.create_backup(db_path=db_path, backups_dir=backups)
+    assert Path(chemin).exists()
+
+    listes = bk.list_backups(backups_dir=backups)
+    assert len(listes) == 1
+
+    # La sauvegarde contient bien le patient.
+    conn = sqlite3.connect(chemin)
+    n = conn.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
+    conn.close()
+    assert n == 1
+
+
+def test_restauration_remplace_la_base(tmp_path, monkeypatch):
+    db_path = tmp_path / "cabinet.db"
+    backups = tmp_path / "backups"
+    monkeypatch.setattr(config, "BACKUPS_DIR", backups)
+    init_db(db_path)
+
+    repo.create_patient(Patient(nom="Avant", prenom="Backup"), db_path=db_path)
+    sauvegarde = bk.create_backup(db_path=db_path, backups_dir=backups)
+
+    # On ajoute un patient APRES la sauvegarde.
+    repo.create_patient(Patient(nom="Apres", prenom="Backup"), db_path=db_path)
+    assert len(repo.list_patients(db_path=db_path)) == 2
+
+    # La restauration doit revenir a l'etat sauvegarde (1 patient).
+    bk.restore_backup(sauvegarde, db_path=db_path)
+    assert len(repo.list_patients(db_path=db_path)) == 1
+
+
+# --- Confidentialite : aucun appel externe dans le code metier --------------
+
+def test_aucun_appel_externe_dans_le_code():
+    """Le code metier et l'interface n'importent aucune lib de reseau."""
+    racine = Path(__file__).resolve().parent.parent
+    interdits = ("import requests", "import urllib", "import socket",
+                 "import http.client", "from urllib", "import httpx",
+                 "smtplib", "ftplib")
+    cibles = [racine / "Accueil.py"]
+    cibles += list((racine / "core").glob("*.py"))
+    cibles += list((racine / "pages").glob("*.py"))
+    cibles += list((racine / "examples").glob("*.py"))
+
+    fautifs = []
+    for f in cibles:
+        contenu = f.read_text(encoding="utf-8")
+        for motif in interdits:
+            if motif in contenu:
+                fautifs.append(f"{f.name}: {motif}")
+    assert not fautifs, f"Appel externe potentiel detecte : {fautifs}"

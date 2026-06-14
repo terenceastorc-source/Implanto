@@ -1,0 +1,35 @@
+{# =====================================================================
+   INSTRUCTIONS PRE-OPERATOIRES
+   Variables communes : patient_nom_complet, date_chirurgie, dents, cabinet_telephone.
+   Variable specifique : consignes_specifiques.
+   ===================================================================== #}
+{% extends "_base.html.j2" %}
+{% block titre_page %}Instructions pre-operatoires{% endblock %}
+{% block contenu %}
+<h1>Instructions pre-operatoires</h1>
+
+<div class="bloc-patient">
+  <strong>Patient :</strong> {{ patient_nom_complet }}<br>
+  <strong>Intervention prevue le :</strong> {{ date_chirurgie or "a confirmer" }}<br>
+  <strong>Dent(s) / secteur :</strong> {{ dents or "a preciser" }}
+</div>
+
+<h2>Avant l'intervention</h2>
+<ul>
+  <li>Prevenez le cabinet en cas de fievre, infection ou modification de votre etat de sante.</li>
+  <li>Signalez tout traitement en cours (anticoagulants, bisphosphonates, etc.) et vos allergies.</li>
+  <li>Prenez un repas leger avant le rendez-vous (sauf indication contraire).</li>
+  <li>Respectez scrupuleusement la prescription pre-operatoire eventuelle (antibiotique, bain de bouche).</li>
+  <li>Evitez le tabac et l'alcool dans les jours precedant l'intervention.</li>
+  <li>Prevoyez d'etre accompagne(e) si une sedation est envisagee.</li>
+  <li>Effectuez un brossage soigneux le matin de l'intervention.</li>
+</ul>
+
+{% if consignes_specifiques %}
+<h2>Consignes specifiques</h2>
+<p class="pre">{{ consignes_specifiques }}</p>
+{% endif %}
+
+<p class="mention">Ces consignes ne remplacent pas les recommandations personnalisees du praticien.
+Pour toute question : {{ cabinet_telephone }}.</p>
+{% endblock %}

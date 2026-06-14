@@ -1,0 +1,80 @@
+"""Modeles de donnees et listes de reference (statuts, types d'actes...)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+# --- Listes de reference ----------------------------------------------------
+
+# Statuts possibles d'un cas implantaire (ordre = progression naturelle).
+STATUTS = [
+    "A preparer",
+    "Devis envoye",
+    "Consentement signe",
+    "Chirurgie prevue",
+    "Chirurgie realisee",
+    "Prothese en cours",
+    "Termine",
+]
+
+# Types d'actes habituels en implantologie (modifiables / extensibles).
+ACTES = [
+    "Extraction",
+    "Greffe osseuse",
+    "Comblement de sinus",
+    "Pose d'implant",
+    "Pilier implantaire",
+    "Couronne sur implant",
+    "Bridge sur implants",
+    "Mise en charge immediate",
+    "Prothese provisoire",
+    "Depose / revision",
+]
+
+# Types de documents generables (cle technique -> libelle affiche).
+TYPES_DOCUMENTS = {
+    "devis": "Devis implantaire",
+    "consentement": "Consentement eclaire",
+    "courrier_patient": "Courrier au patient",
+    "courrier_correspondant": "Courrier au correspondant",
+    "compte_rendu_operatoire": "Compte rendu operatoire",
+    "instructions_preop": "Instructions pre-operatoires",
+    "instructions_postop": "Instructions post-operatoires",
+    "checklist_preop": "Checklist administrative avant chirurgie",
+}
+
+
+# --- Entites ----------------------------------------------------------------
+
+@dataclass
+class Patient:
+    nom: str
+    prenom: str
+    date_naissance: str = ""
+    telephone: str = ""
+    email: str = ""
+    notes: str = ""
+    id: int | None = None
+    created_at: str = ""
+
+    @property
+    def nom_complet(self) -> str:
+        return f"{self.prenom} {self.nom}".strip()
+
+
+@dataclass
+class Cas:
+    patient_id: int
+    dents: str = ""
+    actes_prevus: str = ""
+    etapes: str = ""
+    date_chirurgie: str = ""
+    statut: str = STATUTS[0]
+    notes: str = ""
+    id: int | None = None
+    created_at: str = ""
+
+    @property
+    def libelle(self) -> str:
+        dents = self.dents or "dent(s) a preciser"
+        return f"Cas #{self.id} - {dents}" if self.id else f"Cas - {dents}"

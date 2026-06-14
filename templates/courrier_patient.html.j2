@@ -1,0 +1,40 @@
+{# =====================================================================
+   COURRIER AU PATIENT
+   Variables communes : patient_nom_complet, patient_email, dents,
+     actes_prevus, etapes, date_chirurgie, praticien_nom, praticien_titre.
+   Variables specifiques : formule_appel, corps_libre, formule_politesse.
+   ===================================================================== #}
+{% extends "_base.html.j2" %}
+{% block titre_page %}Courrier au patient{% endblock %}
+{% block contenu %}
+<p style="text-align:right">{{ cabinet_adresse }}<br>Le {{ date_jour }}</p>
+
+<p>
+  {{ patient_nom_complet }}<br>
+  {% if patient_email %}{{ patient_email }}{% endif %}
+</p>
+
+<h1>Objet : votre traitement implantaire</h1>
+
+<p>{{ formule_appel | default("Cher patient, chere patiente,") }}</p>
+
+<p>
+  Je fais suite a notre consultation concernant la (les) dent(s)
+  <strong>{{ dents or "concernee(s)" }}</strong>. Le plan de traitement envisage comprend
+  les actes suivants : {{ actes_prevus or "a preciser ensemble" }}.
+</p>
+
+{% if etapes %}
+<p>Les principales etapes prevues sont : {{ etapes }}.</p>
+{% endif %}
+
+{% if date_chirurgie %}
+<p>La date d'intervention est prevue le <strong>{{ date_chirurgie }}</strong>.</p>
+{% endif %}
+
+<p>{{ corps_libre | default("Je reste a votre disposition pour toute question complementaire et vous remercie de votre confiance.") | safe }}</p>
+
+<p>Je vous prie d'agreer, {{ formule_politesse | default("l'expression de mes salutations distinguees.") }}</p>
+
+<p style="margin-top:30px">{{ praticien_nom }}<br>{{ praticien_titre }}</p>
+{% endblock %}

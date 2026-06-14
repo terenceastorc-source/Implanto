@@ -1,0 +1,38 @@
+{# =====================================================================
+   COURRIER AU CORRESPONDANT
+   Variables communes : patient_nom_complet, patient_date_naissance, dents,
+     actes_prevus, etapes, date_chirurgie, praticien_nom, praticien_rpps.
+   Variables specifiques : correspondant_nom, correspondant_adresse, corps_libre.
+   ===================================================================== #}
+{% extends "_base.html.j2" %}
+{% block titre_page %}Courrier au correspondant{% endblock %}
+{% block contenu %}
+<p style="text-align:right">Le {{ date_jour }}</p>
+
+<p>
+  {{ correspondant_nom | default("Cher confrere, chere consoeur") }}<br>
+  {% if correspondant_adresse %}{{ correspondant_adresse }}{% endif %}
+</p>
+
+<h1>Objet : patient {{ patient_nom_complet }}</h1>
+
+<p>{{ formule_appel | default("Cher confrere, chere consoeur,") }}</p>
+
+<p>
+  Je vous adresse / vous remercie de m'avoir adresse le patient
+  <strong>{{ patient_nom_complet }}</strong>{% if patient_date_naissance %} (ne(e) le {{ patient_date_naissance }}){% endif %},
+  dans le cadre d'un traitement implantaire concernant la (les) dent(s)
+  <strong>{{ dents or "a preciser" }}</strong>.
+</p>
+
+<p>Plan de traitement envisage : {{ actes_prevus or "a preciser" }}.</p>
+
+{% if etapes %}<p>Etapes prevues : {{ etapes }}.</p>{% endif %}
+{% if date_chirurgie %}<p>Intervention programmee le : {{ date_chirurgie }}.</p>{% endif %}
+
+<p>{{ corps_libre | default("Je vous tiendrai informe de l'evolution de la prise en charge. Je reste a votre disposition pour tout echange.") | safe }}</p>
+
+<p>Confraternellement,</p>
+
+<p style="margin-top:30px">{{ praticien_nom }}<br>{{ praticien_titre }}{% if praticien_rpps %}<br>RPPS : {{ praticien_rpps }}{% endif %}</p>
+{% endblock %}
