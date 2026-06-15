@@ -7,8 +7,10 @@ ranges par patient et par cas dans data/documents/.
 
 from __future__ import annotations
 
+import io
 import re
 import unicodedata
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -243,3 +245,53 @@ def generer_document(
         "format": "pdf" if pdf_path else "html",
         "html": html,
     }
+
+
+# --- Pack de documents (generation groupee en 1 clic) -----------------------
+
+# Pack par defaut propose pour un cas : l'essentiel du dossier administratif.
+PACK_DEFAUT = [
+    "devis",
+    "consentement",
+    "instructions_preop",
+    "instructions_postop",
+    "checklist_preop",
+]
+
+
+def generer_pack(
+    patient: Patient,
+    cas: Cas,
+    types: list[str],
+    settings: dict | None = None,
+    extra_par_type: dict | None = None,
+) -> list[dict]:
+    """Genere plusieurs documents d'un coup pour un meme cas.
+
+    `extra_par_type` permet de passer des variables specifiques par type
+    (ex. {"devis": {"lignes": [...]}}). Retourne la liste des resultats.
+    """
+    settings = settings or config.load_settings()
+    extra_par_type = extra_par_type or {}
+    resultats = []
+    for type_document in types:
+        extra = extra_par_type.get(type_document)
+        resultats.append(
+            generer_document(patient, cas, type_document, settings=settings, extra=extra)
+        )
+    return resultats
+
+
+def creer_zip_documents(resultats: list[dict], reference: str = "dossier") -> bytes:
+    """Assemble les documents generes (HTML et PDF si presents) dans un ZIP.
+
+    Retourne le contenu binaire du ZIP, pret a etre propose au telechargement.
+    """
+    tampon = io.BytesIO()
+    with zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as zf:
+        for resultat in resultats:
+            for cle in ("html_path", "pdf_path"):
+                chemin = resultat.get(cle)
+                if chemin and Path(chemin).exists():
+                    zf.write(chemin, arcname=Path(chemin).name)
+    return tampon.getvalue()

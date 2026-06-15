@@ -6,6 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from core import config
 from core.database import init_db
 from core import documents as docgen
 from core import repository as repo
@@ -44,7 +45,70 @@ cas = repo.get_cas(cas_id)
 
 st.caption(f"Reference du dossier : **{docgen.reference_dossier(patient, cas)}**")
 
+# ============================================================================
+# Pack de documents en 1 clic (generation groupee + telechargement ZIP)
+# ============================================================================
 templates = docgen.list_templates()
+with st.container(border=True):
+    st.subheader("Pack de documents en 1 clic")
+    st.caption(
+        "Generez d'un coup les documents essentiels du dossier et telechargez-les "
+        "dans un seul fichier ZIP. Le devis est pre-rempli depuis votre catalogue."
+    )
+    pack_defaut = [t for t in docgen.PACK_DEFAUT if t in templates]
+    types_pack = st.multiselect(
+        "Documents a inclure dans le pack",
+        options=list(templates.keys()),
+        default=pack_defaut,
+        format_func=lambda k: templates[k],
+        key="selection_pack",
+    )
+    if st.button("Generer le pack et preparer le ZIP", type="primary", use_container_width=True):
+        if not types_pack:
+            st.warning("Selectionnez au moins un document.")
+        else:
+            # Devis pre-rempli automatiquement depuis le catalogue de tarifs.
+            tarifs = config.tarifs_par_acte()
+            actes_cas = [a.strip() for a in cas.actes_prevus.split(",") if a.strip()]
+            lignes_devis = [
+                {
+                    "libelle": a, "dent": cas.dents,
+                    "honoraires": float(tarifs.get(a, {}).get("honoraires", 0.0)),
+                    "base_remboursement": float(tarifs.get(a, {}).get("base_remboursement", 0.0)),
+                }
+                for a in actes_cas
+            ]
+            extra_devis = {
+                "lignes": lignes_devis,
+                "total_honoraires": sum(l["honoraires"] for l in lignes_devis),
+                "total_base": sum(l["base_remboursement"] for l in lignes_devis),
+                "validite_jours": 180,
+            }
+            resultats = docgen.generer_pack(
+                patient, cas, types_pack, extra_par_type={"devis": extra_devis}
+            )
+            for r in resultats:
+                repo.record_document(
+                    cas_id=cas.id, type_=r["type"], titre=r["titre"],
+                    chemin=r["pdf_path"] or r["html_path"], format_=r["format"],
+                )
+            reference = docgen.reference_dossier(patient, cas)
+            st.session_state["pack_zip"] = {
+                "data": docgen.creer_zip_documents(resultats, reference),
+                "nom": f"{reference}_pack.zip",
+                "nb": len(resultats),
+            }
+
+    pack = st.session_state.get("pack_zip")
+    if pack:
+        st.success(f"Pack pret : {pack['nb']} document(s) genere(s).")
+        st.download_button(
+            "Telecharger le pack (ZIP)", data=pack["data"], file_name=pack["nom"],
+            mime="application/zip", use_container_width=True,
+        )
+
+st.divider()
+st.subheader("Generer un document a l'unite")
 type_doc = st.selectbox(
     "Type de document", options=list(templates.keys()), format_func=lambda k: templates[k]
 )
@@ -54,10 +118,19 @@ extra: dict = {}
 # --- Champs specifiques selon le type de document ---------------------------
 if type_doc == "devis":
     st.subheader("Lignes du devis")
-    st.caption("Renseignez les actes, leurs honoraires et la base de remboursement.")
+    st.caption(
+        "Les lignes sont pre-remplies a partir des actes du cas et de votre "
+        "catalogue de tarifs (page Parametres). Ajustez si besoin."
+    )
+    tarifs = config.tarifs_par_acte()
     actes_defaut = [a.strip() for a in cas.actes_prevus.split(",") if a.strip()]
     base_rows = [
-        {"libelle": a, "dent": cas.dents, "honoraires": 0.0, "base_remboursement": 0.0}
+        {
+            "libelle": a,
+            "dent": cas.dents,
+            "honoraires": float(tarifs.get(a, {}).get("honoraires", 0.0)),
+            "base_remboursement": float(tarifs.get(a, {}).get("base_remboursement", 0.0)),
+        }
         for a in actes_defaut
     ] or [{"libelle": "", "dent": cas.dents, "honoraires": 0.0, "base_remboursement": 0.0}]
     lignes = st.data_editor(

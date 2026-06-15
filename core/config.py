@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 # --- Version de l'outil (reportee dans le pied de page des documents) -------
-APP_VERSION = "2.0"
+APP_VERSION = "3.0"
 
 # --- Arborescence du projet -------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -21,6 +21,7 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 
 DB_PATH = DATA_DIR / "cabinet.db"
 SETTINGS_PATH = DATA_DIR / "parametres_cabinet.json"
+CATALOGUE_PATH = DATA_DIR / "catalogue_actes.json"
 
 
 # --- Parametres du cabinet (editables) --------------------------------------
@@ -63,3 +64,59 @@ def save_settings(settings: dict) -> None:
     SETTINGS_PATH.write_text(
         json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+
+
+# --- Catalogue d'actes et tarifs --------------------------------------------
+# Liste d'actes avec honoraires et base de remboursement par defaut. Sert a
+# pre-remplir automatiquement les devis. Modifiable depuis la page "Parametres"
+# ou directement dans data/catalogue_actes.json.
+
+def default_catalogue() -> list[dict]:
+    """Catalogue initial : un acte par type connu, tarifs a 0 (a completer)."""
+    from .models import ACTES  # import local pour eviter tout couplage circulaire
+    return [
+        {"acte": a, "honoraires": 0.0, "base_remboursement": 0.0} for a in ACTES
+    ]
+
+
+def load_catalogue() -> list[dict]:
+    """Charge le catalogue d'actes/tarifs (ou le catalogue par defaut)."""
+    ensure_dirs()
+    if CATALOGUE_PATH.exists():
+        try:
+            donnees = json.loads(CATALOGUE_PATH.read_text(encoding="utf-8"))
+            if isinstance(donnees, list):
+                return [
+                    {
+                        "acte": str(l.get("acte", "")).strip(),
+                        "honoraires": float(l.get("honoraires") or 0),
+                        "base_remboursement": float(l.get("base_remboursement") or 0),
+                    }
+                    for l in donnees
+                    if str(l.get("acte", "")).strip()
+                ]
+        except (json.JSONDecodeError, OSError, TypeError, ValueError):
+            pass
+    return default_catalogue()
+
+
+def save_catalogue(catalogue: list[dict]) -> None:
+    """Enregistre le catalogue d'actes/tarifs sur le disque."""
+    ensure_dirs()
+    nettoye = [
+        {
+            "acte": str(l.get("acte", "")).strip(),
+            "honoraires": float(l.get("honoraires") or 0),
+            "base_remboursement": float(l.get("base_remboursement") or 0),
+        }
+        for l in catalogue
+        if str(l.get("acte", "")).strip()
+    ]
+    CATALOGUE_PATH.write_text(
+        json.dumps(nettoye, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def tarifs_par_acte() -> dict[str, dict]:
+    """Index {nom_acte: {honoraires, base_remboursement}} pour acces rapide."""
+    return {l["acte"]: l for l in load_catalogue()}

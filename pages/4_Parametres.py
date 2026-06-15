@@ -48,7 +48,46 @@ with st.form("form_parametres"):
         st.success("Parametres enregistres.")
 
 # ============================================================================
-# 2) Sauvegardes de la base
+# 2) Catalogue d'actes et tarifs
+# ============================================================================
+st.divider()
+st.header("Catalogue d'actes et tarifs")
+st.caption(
+    "Definissez ici vos actes avec leurs honoraires et base de remboursement. "
+    "Lors de la creation d'un devis, les lignes se pre-remplissent automatiquement "
+    "a partir de ce catalogue : vous gagnez du temps et gardez des tarifs coherents."
+)
+
+catalogue = config.load_catalogue()
+catalogue_edite = st.data_editor(
+    catalogue,
+    num_rows="dynamic",
+    use_container_width=True,
+    column_config={
+        "acte": st.column_config.TextColumn("Acte", required=True),
+        "honoraires": st.column_config.NumberColumn(
+            "Honoraires (EUR)", min_value=0.0, step=10.0, format="%.2f"
+        ),
+        "base_remboursement": st.column_config.NumberColumn(
+            "Base remb. (EUR)", min_value=0.0, step=10.0, format="%.2f"
+        ),
+    },
+    key="editeur_catalogue",
+)
+
+col_cat1, col_cat2 = st.columns([1, 2])
+with col_cat1:
+    if st.button("Enregistrer le catalogue", type="primary", use_container_width=True):
+        config.save_catalogue(catalogue_edite)
+        st.success("Catalogue enregistre.")
+with col_cat2:
+    if st.button("Reinitialiser au catalogue par defaut", use_container_width=True):
+        config.save_catalogue(config.default_catalogue())
+        st.info("Catalogue reinitialise. Les tarifs sont a renseigner.")
+        st.rerun()
+
+# ============================================================================
+# 3) Sauvegardes de la base
 # ============================================================================
 st.divider()
 st.header("Sauvegardes")
@@ -110,7 +149,7 @@ st.caption(
 )
 
 # ============================================================================
-# 3) Etat technique
+# 4) Etat technique
 # ============================================================================
 st.divider()
 st.header("Etat de l'outil")

@@ -86,6 +86,7 @@ def get_patient(patient_id: int, db_path: Path | None = None) -> Patient | None:
 # --- Cas implantaires -------------------------------------------------------
 
 def _row_to_cas(row: sqlite3.Row) -> Cas:
+    cles = row.keys()
     return Cas(
         id=row["id"],
         patient_id=row["patient_id"],
@@ -95,6 +96,8 @@ def _row_to_cas(row: sqlite3.Row) -> Cas:
         date_chirurgie=row["date_chirurgie"],
         statut=row["statut"],
         notes=row["notes"],
+        prochaine_action=row["prochaine_action"] if "prochaine_action" in cles else "",
+        date_echeance=row["date_echeance"] if "date_echeance" in cles else "",
         created_at=row["created_at"],
     )
 
@@ -104,10 +107,12 @@ def create_cas(cas: Cas, db_path: Path | None = None) -> int:
     try:
         cur = conn.execute(
             """INSERT INTO cas (patient_id, dents, actes_prevus, etapes,
-                                date_chirurgie, statut, notes)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                                date_chirurgie, statut, notes,
+                                prochaine_action, date_echeance)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (cas.patient_id, cas.dents, cas.actes_prevus, cas.etapes,
-             cas.date_chirurgie, cas.statut, cas.notes),
+             cas.date_chirurgie, cas.statut, cas.notes,
+             cas.prochaine_action, cas.date_echeance),
         )
         conn.commit()
         return cur.lastrowid
@@ -121,10 +126,10 @@ def update_cas(cas: Cas, db_path: Path | None = None) -> None:
         conn.execute(
             """UPDATE cas
                SET dents=?, actes_prevus=?, etapes=?, date_chirurgie=?,
-                   statut=?, notes=?
+                   statut=?, notes=?, prochaine_action=?, date_echeance=?
                WHERE id=?""",
             (cas.dents, cas.actes_prevus, cas.etapes, cas.date_chirurgie,
-             cas.statut, cas.notes, cas.id),
+             cas.statut, cas.notes, cas.prochaine_action, cas.date_echeance, cas.id),
         )
         conn.commit()
     finally:
@@ -222,5 +227,27 @@ def compter_cas_par_statut(db_path: Path | None = None) -> dict[str, int]:
             "SELECT statut, COUNT(*) AS n FROM cas GROUP BY statut"
         ).fetchall()
         return {r["statut"]: r["n"] for r in rows}
+    finally:
+        conn.close()
+
+
+def list_echeances(db_path: Path | None = None) -> list[dict]:
+    """Cas ayant une echeance renseignee, avec le patient associe.
+
+    Le tri chronologique est effectue par l'appelant (les dates sont stockees
+    au format texte JJ/MM/AAAA).
+    """
+    conn = get_connection(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT c.id AS cas_id, c.dents, c.statut,
+                      c.prochaine_action, c.date_echeance,
+                      p.id AS patient_id, p.nom, p.prenom
+               FROM cas c
+               JOIN patients p ON p.id = c.patient_id
+               WHERE COALESCE(c.date_echeance, '') <> ''
+                  OR COALESCE(c.prochaine_action, '') <> ''"""
+        ).fetchall()
+        return [dict(r) for r in rows]
     finally:
         conn.close()

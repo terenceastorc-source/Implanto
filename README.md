@@ -35,6 +35,20 @@ courriers, comptes rendus, instructions et checklists.
   `{{ patient_nom }}`, `{{ dents }}`, `{{ date_chirurgie }}`…
 - **Sauvegardes** horodatées de la base, avec restauration sécurisée.
 
+### Fonctions « gain de temps » (v3)
+
+- **Pack de documents en 1 clic** (page Documents) : génère d'un coup
+  l'essentiel du dossier (devis, consentement, instructions pré/post-op,
+  checklist) et les télécharge dans un **seul fichier ZIP**.
+- **Catalogue d'actes et tarifs** (page Paramètres) : définissez vos honoraires
+  une fois ; les **devis se pré-remplissent automatiquement** à partir des actes
+  du cas. Tarifs cohérents, saisie minimale.
+- **Fiche patient (vue 360)** : une page unique avec **recherche rapide**,
+  coordonnées, parcours de chaque cas (avancement du statut) et tous les
+  documents générés.
+- **Rappels et échéances** : ajoutez une « prochaine action » et une échéance
+  sur un cas ; elles remontent sur l'accueil, **les retards étant signalés**.
+
 ---
 
 ## 2. Installation

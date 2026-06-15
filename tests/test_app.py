@@ -154,6 +154,95 @@ def test_restauration_remplace_la_base(tmp_path, monkeypatch):
     assert len(repo.list_patients(db_path=db_path)) == 1
 
 
+# --- Catalogue d'actes / tarifs ---------------------------------------------
+
+def test_catalogue_sauvegarde_et_relecture(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "CATALOGUE_PATH", tmp_path / "catalogue_actes.json")
+    config.save_catalogue([
+        {"acte": "Pose d'implant", "honoraires": 1100, "base_remboursement": 0},
+        {"acte": "", "honoraires": 50, "base_remboursement": 0},  # ignore (vide)
+    ])
+    catalogue = config.load_catalogue()
+    assert len(catalogue) == 1
+    tarifs = config.tarifs_par_acte()
+    assert tarifs["Pose d'implant"]["honoraires"] == 1100.0
+
+
+# --- Suivi : echeances / rappels --------------------------------------------
+
+def test_champs_suivi_persistes(db):
+    pid = repo.create_patient(Patient(nom="Suivi", prenom="Test"), db_path=db)
+    cid = repo.create_cas(
+        Cas(patient_id=pid, dents="11", prochaine_action="Relancer mutuelle",
+            date_echeance="01/09/2026"),
+        db_path=db,
+    )
+    cas = repo.get_cas(cid, db_path=db)
+    assert cas.prochaine_action == "Relancer mutuelle"
+    assert cas.date_echeance == "01/09/2026"
+
+
+def test_list_echeances(db):
+    pid = repo.create_patient(Patient(nom="Ech", prenom="Test"), db_path=db)
+    repo.create_cas(
+        Cas(patient_id=pid, dents="11", date_echeance="01/09/2026",
+            prochaine_action="Planifier"),
+        db_path=db,
+    )
+    repo.create_cas(Cas(patient_id=pid, dents="21"), db_path=db)  # sans echeance
+    echeances = repo.list_echeances(db_path=db)
+    assert len(echeances) == 1
+    assert echeances[0]["prenom"] == "Test"
+
+
+def test_migration_ajoute_colonnes_sur_ancienne_base(tmp_path):
+    """Une base creee sans les colonnes de suivi doit etre migree par init_db."""
+    db_path = tmp_path / "ancienne.db"
+    conn = sqlite3.connect(db_path)
+    conn.executescript(
+        """CREATE TABLE patients (id INTEGER PRIMARY KEY, nom TEXT, prenom TEXT,
+               date_naissance TEXT, telephone TEXT, email TEXT, notes TEXT,
+               created_at TEXT DEFAULT '');
+           CREATE TABLE cas (id INTEGER PRIMARY KEY, patient_id INTEGER, dents TEXT,
+               actes_prevus TEXT, etapes TEXT, date_chirurgie TEXT, statut TEXT,
+               notes TEXT, created_at TEXT DEFAULT '');"""
+    )
+    conn.commit()
+    conn.close()
+
+    init_db(db_path)  # doit ajouter prochaine_action et date_echeance
+
+    pid = repo.create_patient(Patient(nom="X", prenom="Y"), db_path=db_path)
+    cid = repo.create_cas(
+        Cas(patient_id=pid, dents="11", prochaine_action="Test"), db_path=db_path
+    )
+    assert repo.get_cas(cid, db_path=db_path).prochaine_action == "Test"
+
+
+# --- Pack de documents (generation groupee + ZIP) ---------------------------
+
+def test_generation_pack_et_zip(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DOCUMENTS_DIR", tmp_path / "documents")
+    patient = Patient(id=5, nom="Pack", prenom="Test")
+    cas = Cas(id=5, patient_id=5, dents="36", actes_prevus="Pose d'implant")
+    types = ["consentement", "checklist_preop", "instructions_postop"]
+    resultats = docgen.generer_pack(
+        patient, cas, types, settings=config.DEFAULT_SETTINGS
+    )
+    assert len(resultats) == 3
+    for r in resultats:
+        assert Path(r["html_path"]).exists()
+
+    contenu_zip = docgen.creer_zip_documents(resultats, "DOSSIER-0005-CAS-0005")
+    assert contenu_zip[:2] == b"PK"  # signature d'un fichier ZIP
+
+    import io
+    import zipfile
+    with zipfile.ZipFile(io.BytesIO(contenu_zip)) as zf:
+        assert len(zf.namelist()) == 3
+
+
 # --- Confidentialite : aucun appel externe dans le code metier --------------
 
 def test_aucun_appel_externe_dans_le_code():

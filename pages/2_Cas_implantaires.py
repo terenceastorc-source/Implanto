@@ -74,6 +74,18 @@ with st.form("form_cas"):
         help="Faites evoluer le statut au fil de l'avancement du dossier.",
     )
 
+    st.markdown("**Suivi / rappel**")
+    s1, s2 = st.columns([2, 1])
+    prochaine_action = s1.text_input(
+        "Prochaine action a faire", value=cas.prochaine_action,
+        placeholder="Ex. : relancer la mutuelle, planifier la chirurgie, controle cicatrisation",
+        help="Action administrative a ne pas oublier. Apparait dans les rappels de l'accueil.",
+    )
+    date_echeance = s2.text_input(
+        "Echeance", value=cas.date_echeance, placeholder="JJ/MM/AAAA",
+        help="Date limite/rappel pour la prochaine action.",
+    )
+
     notes = st.text_area("Notes du cas", value=cas.notes, height=100)
 
     enregistrer = st.form_submit_button(
@@ -86,6 +98,8 @@ if enregistrer:
         erreurs.append("Indiquez au moins la (les) dent(s) concernee(s).")
     if date_chirurgie.strip() and not re.match(r"^\d{2}/\d{2}/\d{4}$", date_chirurgie.strip()):
         erreurs.append("La date de chirurgie doit etre au format JJ/MM/AAAA (ou laissee vide).")
+    if date_echeance.strip() and not re.match(r"^\d{2}/\d{2}/\d{4}$", date_echeance.strip()):
+        erreurs.append("L'echeance doit etre au format JJ/MM/AAAA (ou laissee vide).")
 
     if erreurs:
         for e in erreurs:
@@ -96,6 +110,7 @@ if enregistrer:
             id=cas.id, patient_id=patient_id, dents=dents.strip(),
             actes_prevus=", ".join(actes), etapes=etapes.strip(),
             date_chirurgie=date_chirurgie.strip(), statut=statut, notes=notes.strip(),
+            prochaine_action=prochaine_action.strip(), date_echeance=date_echeance.strip(),
         )
         if cas.id:
             repo.update_cas(c)

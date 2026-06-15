@@ -5,6 +5,8 @@ Lancement :  streamlit run Accueil.py
 
 from __future__ import annotations
 
+from datetime import date, datetime
+
 import streamlit as st
 
 from core import config
@@ -12,6 +14,15 @@ from core.database import init_db
 from core import documents as docgen
 from core.models import STATUTS
 from core import repository as repo
+
+
+def _parse_date(texte: str) -> date | None:
+    """Convertit une date JJ/MM/AAAA en objet date (ou None si invalide)."""
+    try:
+        return datetime.strptime((texte or "").strip(), "%d/%m/%Y").date()
+    except ValueError:
+        return None
+
 
 st.set_page_config(page_title="Cabinet Implanto - Administratif", layout="wide")
 
@@ -35,6 +46,46 @@ c1.metric("Patients", len(patients))
 c2.metric("Cas implantaires", len(cas))
 c3.metric("Cas a preparer", stats.get("A preparer", 0))
 c4.metric("Chirurgies prevues", stats.get("Chirurgie prevue", 0))
+
+st.divider()
+
+# --- Rappels et echeances ---------------------------------------------------
+st.subheader("Rappels et echeances")
+aujourd_hui = date.today()
+echeances = repo.list_echeances()
+# Tri : les actions datees d'abord (du plus urgent au plus lointain), puis les
+# actions sans date. Les echeances depassees sont signalees.
+en_retard, a_venir, sans_date = [], [], []
+for e in echeances:
+    d = _parse_date(e.get("date_echeance", ""))
+    ligne = {
+        "Patient": f"{e['prenom']} {e['nom']}",
+        "Cas": f"#{e['cas_id']} ({e.get('dents') or '-'})",
+        "Action a faire": e.get("prochaine_action") or "-",
+        "Echeance": e.get("date_echeance") or "-",
+        "Statut": e.get("statut", ""),
+    }
+    if d is None:
+        sans_date.append(ligne)
+    elif d < aujourd_hui:
+        ligne["Echeance"] = f"{e['date_echeance']} (en retard)"
+        en_retard.append((d, ligne))
+    else:
+        a_venir.append((d, ligne))
+
+en_retard.sort(key=lambda x: x[0])
+a_venir.sort(key=lambda x: x[0])
+lignes_echeances = [l for _, l in en_retard] + [l for _, l in a_venir] + sans_date
+
+if en_retard:
+    st.error(f"{len(en_retard)} action(s) en retard a traiter.")
+if lignes_echeances:
+    st.dataframe(lignes_echeances, use_container_width=True, hide_index=True)
+else:
+    st.info(
+        "Aucun rappel. Ajoutez une 'prochaine action' et une echeance sur un cas "
+        "(page Cas implantaires) pour la voir apparaitre ici."
+    )
 
 st.divider()
 

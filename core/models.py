@@ -71,6 +71,8 @@ class Cas:
     date_chirurgie: str = ""
     statut: str = STATUTS[0]
     notes: str = ""
+    prochaine_action: str = ""
+    date_echeance: str = ""
     id: int | None = None
     created_at: str = ""
 

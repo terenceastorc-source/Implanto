@@ -8,6 +8,7 @@ Usage :  python -m examples.seed
 
 from __future__ import annotations
 
+from core import config
 from core.database import init_db
 from core.models import Cas, Patient
 from core import repository as repo
@@ -46,6 +47,8 @@ def run() -> None:
                         "puis pilier et couronne.",
                 date_chirurgie="15/09/2026", statut="Devis envoye",
                 notes="Cone beam disponible.",
+                prochaine_action="Relancer pour signature du devis et consentement",
+                date_echeance="01/09/2026",
             ))
         else:
             repo.create_cas(Cas(
@@ -54,7 +57,20 @@ def run() -> None:
                 etapes="Extraction + comblement, cicatrisation, pose differee de l'implant.",
                 date_chirurgie="", statut="A preparer",
                 notes="Secteur esthetique, prevoir provisoire.",
+                prochaine_action="Planifier la date de chirurgie",
+                date_echeance="",
             ))
+
+    # Catalogue de tarifs fictif (pre-remplit les devis).
+    config.save_catalogue([
+        {"acte": "Extraction", "honoraires": 90.0, "base_remboursement": 33.44},
+        {"acte": "Greffe osseuse", "honoraires": 600.0, "base_remboursement": 0.0},
+        {"acte": "Comblement de sinus", "honoraires": 800.0, "base_remboursement": 0.0},
+        {"acte": "Pose d'implant", "honoraires": 1100.0, "base_remboursement": 0.0},
+        {"acte": "Pilier implantaire", "honoraires": 350.0, "base_remboursement": 0.0},
+        {"acte": "Couronne sur implant", "honoraires": 750.0, "base_remboursement": 107.50},
+    ])
+    print("+ Catalogue de tarifs fictif charge.")
 
     print("\nDonnees fictives chargees. Lancez : streamlit run Accueil.py")
 
