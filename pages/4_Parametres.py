@@ -87,7 +87,60 @@ with col_cat2:
         st.rerun()
 
 # ============================================================================
-# 3) Sauvegardes de la base
+# 3) Protocoles / parcours types
+# ============================================================================
+st.divider()
+st.header("Protocoles / parcours types")
+st.caption(
+    "Definissez vos sequences de soins habituelles (actes, etapes, prochaine "
+    "action). Lors de la creation d'un cas ou d'un dossier express, un protocole "
+    "pre-remplit tout en un clic. Ce sont des bases administratives a adapter : "
+    "le praticien reste seul juge des indications cliniques."
+)
+
+protocoles = config.load_protocoles()
+lignes_proto = [
+    {
+        "nom": p["nom"],
+        "actes": ", ".join(p["actes"]),
+        "etapes": p["etapes"],
+        "prochaine_action": p["prochaine_action"],
+        "delai_echeance_jours": p["delai_echeance_jours"],
+    }
+    for p in protocoles
+]
+protocoles_edite = st.data_editor(
+    lignes_proto,
+    num_rows="dynamic",
+    use_container_width=True,
+    column_config={
+        "nom": st.column_config.TextColumn("Nom du protocole", required=True),
+        "actes": st.column_config.TextColumn(
+            "Actes (separes par des virgules)", width="medium"
+        ),
+        "etapes": st.column_config.TextColumn("Etapes", width="large"),
+        "prochaine_action": st.column_config.TextColumn("Prochaine action"),
+        "delai_echeance_jours": st.column_config.NumberColumn(
+            "Echeance (jours)", min_value=0, step=7,
+            help="Delai en jours pour calculer l'echeance de la prochaine action.",
+        ),
+    },
+    key="editeur_protocoles",
+)
+
+col_proto1, col_proto2 = st.columns([1, 2])
+with col_proto1:
+    if st.button("Enregistrer les protocoles", type="primary", use_container_width=True):
+        config.save_protocoles(protocoles_edite)
+        st.success("Protocoles enregistres.")
+with col_proto2:
+    if st.button("Reinitialiser aux protocoles par defaut", use_container_width=True):
+        config.save_protocoles(config.default_protocoles())
+        st.info("Protocoles reinitialises aux exemples par defaut.")
+        st.rerun()
+
+# ============================================================================
+# 4) Sauvegardes de la base
 # ============================================================================
 st.divider()
 st.header("Sauvegardes")
@@ -149,7 +202,7 @@ st.caption(
 )
 
 # ============================================================================
-# 4) Etat technique
+# 5) Etat technique
 # ============================================================================
 st.divider()
 st.header("Etat de l'outil")

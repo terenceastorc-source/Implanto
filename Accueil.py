@@ -5,7 +5,7 @@ Lancement :  streamlit run Accueil.py
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import streamlit as st
 
@@ -49,38 +49,66 @@ c4.metric("Chirurgies prevues", stats.get("Chirurgie prevue", 0))
 
 st.divider()
 
-# --- Rappels et echeances ---------------------------------------------------
+# --- Rappels et echeances (actionnables) ------------------------------------
 st.subheader("Rappels et echeances")
+st.caption(
+    "Traitez vos rappels sans quitter l'accueil : marquez une action faite, "
+    "reportez-la d'une semaine, ou ouvrez directement le dossier."
+)
 aujourd_hui = date.today()
 echeances = repo.list_echeances()
-# Tri : les actions datees d'abord (du plus urgent au plus lointain), puis les
-# actions sans date. Les echeances depassees sont signalees.
-en_retard, a_venir, sans_date = [], [], []
+
+# Tri : actions datees d'abord (de la plus urgente a la plus lointaine), puis
+# les actions sans date. date.max sert de cle de tri pour les ranger en dernier.
+items = []
 for e in echeances:
     d = _parse_date(e.get("date_echeance", ""))
-    ligne = {
-        "Patient": f"{e['prenom']} {e['nom']}",
-        "Cas": f"#{e['cas_id']} ({e.get('dents') or '-'})",
-        "Action a faire": e.get("prochaine_action") or "-",
-        "Echeance": e.get("date_echeance") or "-",
-        "Statut": e.get("statut", ""),
-    }
     if d is None:
-        sans_date.append(ligne)
+        categorie, cle_tri = "sans_date", date.max
     elif d < aujourd_hui:
-        ligne["Echeance"] = f"{e['date_echeance']} (en retard)"
-        en_retard.append((d, ligne))
+        categorie, cle_tri = "retard", d
     else:
-        a_venir.append((d, ligne))
+        categorie, cle_tri = "avenir", d
+    items.append((cle_tri, categorie, d, e))
 
-en_retard.sort(key=lambda x: x[0])
-a_venir.sort(key=lambda x: x[0])
-lignes_echeances = [l for _, l in en_retard] + [l for _, l in a_venir] + sans_date
+items.sort(key=lambda x: x[0])
+nb_retard = sum(1 for _, cat, _, _ in items if cat == "retard")
 
-if en_retard:
-    st.error(f"{len(en_retard)} action(s) en retard a traiter.")
-if lignes_echeances:
-    st.dataframe(lignes_echeances, use_container_width=True, hide_index=True)
+if nb_retard:
+    st.error(f"{nb_retard} action(s) en retard a traiter.")
+
+if items:
+    entete = st.columns([3, 2, 4, 2, 3])
+    for col, titre in zip(
+        entete, ["Patient", "Dossier", "Action a faire", "Echeance", "Actions"]
+    ):
+        col.markdown(f"**{titre}**")
+
+    for _, categorie, d, e in items:
+        cas_id = e["cas_id"]
+        ligne = st.columns([3, 2, 4, 2, 3])
+        ligne[0].write(f"{e['prenom']} {e['nom']}")
+        ligne[1].write(f"#{cas_id} ({e.get('dents') or '-'})")
+        ligne[2].write(e.get("prochaine_action") or "-")
+        echeance_txt = e.get("date_echeance") or "-"
+        if categorie == "retard":
+            ligne[3].markdown(f":red[{echeance_txt}]")
+        else:
+            ligne[3].write(echeance_txt)
+
+        boutons = ligne[4].columns(3)
+        if boutons[0].button("Fait", key=f"fait_{cas_id}", help="Marquer l'action comme faite"):
+            repo.set_suivi(cas_id, "", "")
+            st.rerun()
+        if boutons[1].button("+7j", key=f"report_{cas_id}", help="Reporter de 7 jours"):
+            base = d if (d and d >= aujourd_hui) else aujourd_hui
+            nouvelle = (base + timedelta(days=7)).strftime("%d/%m/%Y")
+            repo.set_suivi(cas_id, e.get("prochaine_action") or "", nouvelle)
+            st.rerun()
+        if boutons[2].button("Ouvrir", key=f"open_{cas_id}", help="Ouvrir le dossier"):
+            st.session_state["focus_patient_id"] = e["patient_id"]
+            st.session_state["focus_cas_id"] = cas_id
+            st.switch_page("pages/2_Cas_implantaires.py")
 else:
     st.info(
         "Aucun rappel. Ajoutez une 'prochaine action' et une echeance sur un cas "

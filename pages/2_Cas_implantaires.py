@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
+from datetime import date, timedelta
 
 import streamlit as st
 
+from core import config
 from core.database import init_db
 from core.models import ACTES, STATUTS, Cas
 from core import documents as docgen
@@ -21,21 +23,67 @@ if not patients:
     st.warning("Creez d'abord un patient dans la page Patients.")
     st.stop()
 
-patient_map = {p.id: p.nom_complet for p in patients}
+# Preselection eventuelle depuis les rappels de l'accueil ("Ouvrir le dossier").
+focus_patient_id = st.session_state.pop("focus_patient_id", None)
+focus_cas_id = st.session_state.pop("focus_cas_id", None)
+
+patient_ids = list(patient_map := {p.id: p.nom_complet for p in patients})
+patient_index = patient_ids.index(focus_patient_id) if focus_patient_id in patient_ids else 0
 patient_id = st.selectbox(
-    "Patient", options=list(patient_map.keys()), format_func=lambda k: patient_map[k]
+    "Patient", options=patient_ids, index=patient_index,
+    format_func=lambda k: patient_map[k],
 )
 
 cas_existants = repo.list_cas(patient_id=patient_id)
 options = {0: "+ Nouveau cas"}
 options.update({c.id: c.libelle for c in cas_existants})
-choix = st.selectbox("Cas", options=list(options.keys()), format_func=lambda k: options[k])
+cas_ids = list(options.keys())
+cas_index = cas_ids.index(focus_cas_id) if focus_cas_id in cas_ids else 0
+choix = st.selectbox(
+    "Cas", options=cas_ids, index=cas_index, format_func=lambda k: options[k]
+)
 
 cas = repo.get_cas(choix) if choix else Cas(patient_id=patient_id)
 
 if cas.id:
     patient = repo.get_patient(patient_id)
     st.caption(f"Reference du dossier : **{docgen.reference_dossier(patient, cas)}**")
+    # Un dossier existant est selectionne : on oublie un eventuel pre-remplissage.
+    st.session_state.pop("cas_prefill", None)
+else:
+    # --- Demarrage rapide depuis un protocole / parcours type ----------------
+    protocoles = config.protocoles_par_nom()
+    if protocoles:
+        cols_proto = st.columns([3, 1])
+        proto_nom = cols_proto[0].selectbox(
+            "Demarrer depuis un protocole (optionnel)",
+            options=["Aucun"] + list(protocoles.keys()),
+            help="Pre-remplit actes, etapes et prochaine action. Tout reste modifiable.",
+        )
+        if cols_proto[1].button(
+            "Appliquer", disabled=(proto_nom == "Aucun"), use_container_width=True
+        ):
+            proto = protocoles[proto_nom]
+            echeance = ""
+            if proto["delai_echeance_jours"]:
+                echeance = (
+                    date.today() + timedelta(days=proto["delai_echeance_jours"])
+                ).strftime("%d/%m/%Y")
+            st.session_state["cas_prefill"] = {
+                "actes_prevus": ", ".join(proto["actes"]),
+                "etapes": proto["etapes"],
+                "prochaine_action": proto["prochaine_action"],
+                "date_echeance": echeance,
+            }
+            st.rerun()
+
+    prefill = st.session_state.get("cas_prefill")
+    if prefill:
+        cas.actes_prevus = prefill["actes_prevus"]
+        cas.etapes = prefill["etapes"]
+        cas.prochaine_action = prefill["prochaine_action"]
+        cas.date_echeance = prefill["date_echeance"]
+        st.info("Protocole applique : verifiez et ajustez avant d'enregistrer.")
 
 # --- Formulaire -------------------------------------------------------------
 with st.form("form_cas"):
@@ -120,6 +168,7 @@ if enregistrer:
             st.success(
                 f"Cas cree (#{new_id}). Generez ses documents dans la page Documents."
             )
+        st.session_state.pop("cas_prefill", None)
         st.rerun()
 
 # --- Suppression securisee --------------------------------------------------

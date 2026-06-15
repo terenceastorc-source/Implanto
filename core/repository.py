@@ -255,6 +255,26 @@ def list_echeances(db_path: Path | None = None) -> list[dict]:
         conn.close()
 
 
+def set_suivi(
+    cas_id: int, prochaine_action: str, date_echeance: str,
+    db_path: Path | None = None,
+) -> None:
+    """Met a jour uniquement le suivi (action + echeance) d'un cas.
+
+    Fonction dediee aux rappels actionnables de l'accueil (marquer fait,
+    reporter) : elle ne touche pas aux autres champs du cas.
+    """
+    conn = get_connection(db_path)
+    try:
+        conn.execute(
+            "UPDATE cas SET prochaine_action=?, date_echeance=? WHERE id=?",
+            (prochaine_action, date_echeance, cas_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
 # --- Suivi financier (devis + paiements) ------------------------------------
 
 def set_finance(

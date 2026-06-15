@@ -312,6 +312,53 @@ def test_migration_ajoute_colonnes_finance(tmp_path):
     assert repo.total_paye(cid, db_path=db_path) == 200.0
 
 
+# --- Protocoles / parcours types --------------------------------------------
+
+def test_protocoles_sauvegarde_et_relecture(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "PROTOCOLES_PATH", tmp_path / "protocoles.json")
+    config.save_protocoles([
+        {"nom": "Test", "actes": "Pose d'implant, Couronne sur implant",
+         "etapes": "Etape 1.", "prochaine_action": "Planifier",
+         "delai_echeance_jours": 30},
+        {"nom": "", "actes": "Ignore", "etapes": "", "prochaine_action": ""},  # ignore
+    ])
+    protocoles = config.load_protocoles()
+    assert len(protocoles) == 1
+    p = protocoles[0]
+    assert p["actes"] == ["Pose d'implant", "Couronne sur implant"]
+    assert p["delai_echeance_jours"] == 30
+    assert config.protocoles_par_nom()["Test"]["prochaine_action"] == "Planifier"
+
+
+def test_protocoles_defaut_non_vides():
+    protos = config.default_protocoles()
+    assert len(protos) >= 1
+    for p in protos:
+        assert p["nom"] and isinstance(p["actes"], list)
+
+
+# --- Rappels actionnables (set_suivi) ---------------------------------------
+
+def test_set_suivi_marque_fait_et_reporte(db):
+    pid = repo.create_patient(Patient(nom="Suivi", prenom="Action"), db_path=db)
+    cid = repo.create_cas(
+        Cas(patient_id=pid, dents="11", prochaine_action="Relancer",
+            date_echeance="01/09/2026"),
+        db_path=db,
+    )
+    # Reporter : on change uniquement l'echeance.
+    repo.set_suivi(cid, "Relancer", "08/09/2026", db_path=db)
+    cas = repo.get_cas(cid, db_path=db)
+    assert cas.date_echeance == "08/09/2026"
+    assert cas.prochaine_action == "Relancer"
+    # Marquer fait : on vide action et echeance.
+    repo.set_suivi(cid, "", "", db_path=db)
+    cas = repo.get_cas(cid, db_path=db)
+    assert cas.prochaine_action == ""
+    assert cas.date_echeance == ""
+
+
 # --- Confidentialite : aucun appel externe dans le code metier --------------
 
 def test_aucun_appel_externe_dans_le_code():

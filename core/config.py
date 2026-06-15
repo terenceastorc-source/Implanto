@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 # --- Version de l'outil (reportee dans le pied de page des documents) -------
-APP_VERSION = "4.0"
+APP_VERSION = "5.0"
 
 # --- Arborescence du projet -------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -22,6 +22,7 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 DB_PATH = DATA_DIR / "cabinet.db"
 SETTINGS_PATH = DATA_DIR / "parametres_cabinet.json"
 CATALOGUE_PATH = DATA_DIR / "catalogue_actes.json"
+PROTOCOLES_PATH = DATA_DIR / "protocoles.json"
 
 
 # --- Parametres du cabinet (editables) --------------------------------------
@@ -120,3 +121,88 @@ def save_catalogue(catalogue: list[dict]) -> None:
 def tarifs_par_acte() -> dict[str, dict]:
     """Index {nom_acte: {honoraires, base_remboursement}} pour acces rapide."""
     return {l["acte"]: l for l in load_catalogue()}
+
+
+# --- Protocoles / parcours types --------------------------------------------
+# Modeles reutilisables (sequence d'actes, etapes, prochaine action) qui
+# pre-remplissent un nouveau cas en un clic. Ce sont des BASES ADMINISTRATIVES
+# a adapter par le praticien : ils n'imposent aucune decision clinique.
+# Modifiables depuis "Parametres" ou dans data/protocoles.json.
+
+def default_protocoles() -> list[dict]:
+    """Quelques parcours types de demarrage (entierement modifiables)."""
+    return [
+        {
+            "nom": "Implant unitaire posterieur",
+            "actes": ["Pose d'implant", "Pilier implantaire", "Couronne sur implant"],
+            "etapes": "Pose de l'implant a J0. Cicatrisation environ 3 mois. "
+                       "Pose du pilier et empreinte. Pose de la couronne.",
+            "prochaine_action": "Planifier la date de chirurgie",
+            "delai_echeance_jours": 30,
+        },
+        {
+            "nom": "Extraction puis implant differe",
+            "actes": ["Extraction", "Greffe osseuse", "Pose d'implant"],
+            "etapes": "Extraction avec comblement. Cicatrisation. Pose differee de "
+                       "l'implant, puis prothese.",
+            "prochaine_action": "Programmer l'extraction et informer le patient",
+            "delai_echeance_jours": 14,
+        },
+        {
+            "nom": "Comblement de sinus + implant",
+            "actes": ["Comblement de sinus", "Pose d'implant", "Couronne sur implant"],
+            "etapes": "Comblement de sinus. Cicatrisation osseuse. Pose de l'implant. "
+                       "Prothese a distance.",
+            "prochaine_action": "Verifier le bilan pre-operatoire (imagerie)",
+            "delai_echeance_jours": 30,
+        },
+    ]
+
+
+def load_protocoles() -> list[dict]:
+    """Charge les protocoles enregistres (ou les protocoles par defaut)."""
+    ensure_dirs()
+    if PROTOCOLES_PATH.exists():
+        try:
+            donnees = json.loads(PROTOCOLES_PATH.read_text(encoding="utf-8"))
+            if isinstance(donnees, list):
+                return [_nettoyer_protocole(p) for p in donnees
+                        if str(p.get("nom", "")).strip()]
+        except (json.JSONDecodeError, OSError, TypeError, ValueError):
+            pass
+    return default_protocoles()
+
+
+def save_protocoles(protocoles: list[dict]) -> None:
+    """Enregistre les protocoles sur le disque (ignore les entrees sans nom)."""
+    ensure_dirs()
+    nettoye = [_nettoyer_protocole(p) for p in protocoles
+               if str(p.get("nom", "")).strip()]
+    PROTOCOLES_PATH.write_text(
+        json.dumps(nettoye, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def _nettoyer_protocole(p: dict) -> dict:
+    """Normalise un protocole (types et champs attendus)."""
+    actes = p.get("actes", [])
+    if isinstance(actes, str):
+        actes = [a.strip() for a in actes.split(",") if a.strip()]
+    else:
+        actes = [str(a).strip() for a in actes if str(a).strip()]
+    try:
+        delai = int(p.get("delai_echeance_jours") or 0)
+    except (TypeError, ValueError):
+        delai = 0
+    return {
+        "nom": str(p.get("nom", "")).strip(),
+        "actes": actes,
+        "etapes": str(p.get("etapes", "")).strip(),
+        "prochaine_action": str(p.get("prochaine_action", "")).strip(),
+        "delai_echeance_jours": delai,
+    }
+
+
+def protocoles_par_nom() -> dict[str, dict]:
+    """Index {nom_protocole: protocole} pour acces rapide."""
+    return {p["nom"]: p for p in load_protocoles()}
