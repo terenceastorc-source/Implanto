@@ -31,6 +31,24 @@ ACTES = [
     "Depose / revision",
 ]
 
+# Statuts d'acceptation d'un devis (suivi financier, purement administratif).
+DEVIS_STATUTS = [
+    "Non envoye",
+    "Envoye",
+    "Accepte",
+    "Refuse",
+]
+
+# Moyens de paiement courants (liste indicative, modifiable a la saisie).
+MOYENS_PAIEMENT = [
+    "Carte bancaire",
+    "Especes",
+    "Cheque",
+    "Virement",
+    "Prise en charge mutuelle",
+    "Autre",
+]
+
 # Types de documents generables (cle technique -> libelle affiche).
 TYPES_DOCUMENTS = {
     "devis": "Devis implantaire",
@@ -73,6 +91,8 @@ class Cas:
     notes: str = ""
     prochaine_action: str = ""
     date_echeance: str = ""
+    montant_devis: float = 0.0
+    devis_statut: str = DEVIS_STATUTS[0]
     id: int | None = None
     created_at: str = ""
 

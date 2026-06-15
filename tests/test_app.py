@@ -243,6 +243,75 @@ def test_generation_pack_et_zip(tmp_path, monkeypatch):
         assert len(zf.namelist()) == 3
 
 
+# --- Suivi financier : devis et paiements -----------------------------------
+
+def test_devis_montant_et_statut(db):
+    pid = repo.create_patient(Patient(nom="Fin", prenom="Test"), db_path=db)
+    cid = repo.create_cas(Cas(patient_id=pid, dents="11"), db_path=db)
+    repo.set_finance(cid, 2200.0, "Accepte", db_path=db)
+    cas = repo.get_cas(cid, db_path=db)
+    assert cas.montant_devis == 2200.0
+    assert cas.devis_statut == "Accepte"
+
+
+def test_paiements_et_reste_du(db):
+    pid = repo.create_patient(Patient(nom="Pay", prenom="Test"), db_path=db)
+    cid = repo.create_cas(Cas(patient_id=pid, dents="11"), db_path=db)
+    repo.set_finance(cid, 1000.0, "Accepte", db_path=db)
+    repo.add_paiement(cid, "01/09/2026", 400.0, "Carte bancaire", db_path=db)
+    repo.add_paiement(cid, "15/09/2026", 350.0, "Cheque", db_path=db)
+    assert repo.total_paye(cid, db_path=db) == 750.0
+    assert len(repo.list_paiements(cid, db_path=db)) == 2
+
+    finances = repo.list_finances(db_path=db)
+    fiche = next(f for f in finances if f["cas_id"] == cid)
+    assert fiche["reste_du"] == 250.0
+
+
+def test_set_montant_devis_si_vide_ne_ecrase_pas(db):
+    pid = repo.create_patient(Patient(nom="Vide", prenom="Test"), db_path=db)
+    cid = repo.create_cas(Cas(patient_id=pid, dents="11"), db_path=db)
+    repo.set_montant_devis_si_vide(cid, 1500.0, db_path=db)
+    assert repo.get_cas(cid, db_path=db).montant_devis == 1500.0
+    # Un second appel ne doit pas ecraser le montant existant.
+    repo.set_montant_devis_si_vide(cid, 9999.0, db_path=db)
+    assert repo.get_cas(cid, db_path=db).montant_devis == 1500.0
+
+
+def test_suppression_cas_supprime_les_paiements(db):
+    pid = repo.create_patient(Patient(nom="Cascade", prenom="Test"), db_path=db)
+    cid = repo.create_cas(Cas(patient_id=pid, dents="11"), db_path=db)
+    repo.add_paiement(cid, "01/09/2026", 100.0, "Especes", db_path=db)
+    repo.delete_cas(cid, db_path=db)
+    assert repo.list_paiements(cid, db_path=db) == []
+
+
+def test_migration_ajoute_colonnes_finance(tmp_path):
+    """Une base sans les colonnes financieres doit etre migree par init_db."""
+    db_path = tmp_path / "ancienne_fin.db"
+    conn = sqlite3.connect(db_path)
+    conn.executescript(
+        """CREATE TABLE patients (id INTEGER PRIMARY KEY, nom TEXT, prenom TEXT,
+               date_naissance TEXT, telephone TEXT, email TEXT, notes TEXT,
+               created_at TEXT DEFAULT '');
+           CREATE TABLE cas (id INTEGER PRIMARY KEY, patient_id INTEGER, dents TEXT,
+               actes_prevus TEXT, etapes TEXT, date_chirurgie TEXT, statut TEXT,
+               notes TEXT, created_at TEXT DEFAULT '');"""
+    )
+    conn.commit()
+    conn.close()
+
+    init_db(db_path)  # doit ajouter montant_devis, devis_statut et la table paiements
+
+    pid = repo.create_patient(Patient(nom="X", prenom="Y"), db_path=db_path)
+    cid = repo.create_cas(Cas(patient_id=pid, dents="11"), db_path=db_path)
+    repo.set_finance(cid, 800.0, "Envoye", db_path=db_path)
+    repo.add_paiement(cid, "01/09/2026", 200.0, "Virement", db_path=db_path)
+    cas = repo.get_cas(cid, db_path=db_path)
+    assert cas.montant_devis == 800.0
+    assert repo.total_paye(cid, db_path=db_path) == 200.0
+
+
 # --- Confidentialite : aucun appel externe dans le code metier --------------
 
 def test_aucun_appel_externe_dans_le_code():

@@ -98,6 +98,8 @@ def _row_to_cas(row: sqlite3.Row) -> Cas:
         notes=row["notes"],
         prochaine_action=row["prochaine_action"] if "prochaine_action" in cles else "",
         date_echeance=row["date_echeance"] if "date_echeance" in cles else "",
+        montant_devis=row["montant_devis"] if "montant_devis" in cles and row["montant_devis"] is not None else 0.0,
+        devis_statut=row["devis_statut"] if "devis_statut" in cles and row["devis_statut"] else "Non envoye",
         created_at=row["created_at"],
     )
 
@@ -249,5 +251,124 @@ def list_echeances(db_path: Path | None = None) -> list[dict]:
                   OR COALESCE(c.prochaine_action, '') <> ''"""
         ).fetchall()
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+# --- Suivi financier (devis + paiements) ------------------------------------
+
+def set_finance(
+    cas_id: int, montant_devis: float, devis_statut: str,
+    db_path: Path | None = None,
+) -> None:
+    """Met a jour le montant et le statut du devis d'un cas.
+
+    Fonction dediee : la page Cas n'ecrit pas ces colonnes pour ne pas
+    ecraser le suivi financier saisi ailleurs.
+    """
+    conn = get_connection(db_path)
+    try:
+        conn.execute(
+            "UPDATE cas SET montant_devis=?, devis_statut=? WHERE id=?",
+            (float(montant_devis or 0), devis_statut, cas_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def set_montant_devis_si_vide(
+    cas_id: int, montant: float, db_path: Path | None = None,
+) -> None:
+    """Renseigne le montant du devis seulement s'il n'a pas encore ete saisi.
+
+    Utilise a la generation d'un devis : on pre-remplit le suivi financier
+    sans ecraser un montant deja ajuste manuellement par le praticien.
+    """
+    conn = get_connection(db_path)
+    try:
+        row = conn.execute(
+            "SELECT montant_devis FROM cas WHERE id=?", (cas_id,)
+        ).fetchone()
+        if row is not None and not (row["montant_devis"] or 0):
+            conn.execute(
+                "UPDATE cas SET montant_devis=? WHERE id=?",
+                (float(montant or 0), cas_id),
+            )
+            conn.commit()
+    finally:
+        conn.close()
+
+
+def add_paiement(
+    cas_id: int, date_paiement: str, montant: float, moyen: str = "",
+    notes: str = "", db_path: Path | None = None,
+) -> int:
+    conn = get_connection(db_path)
+    try:
+        cur = conn.execute(
+            """INSERT INTO paiements (cas_id, date_paiement, montant, moyen, notes)
+               VALUES (?, ?, ?, ?, ?)""",
+            (cas_id, date_paiement, float(montant or 0), moyen, notes),
+        )
+        conn.commit()
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def delete_paiement(paiement_id: int, db_path: Path | None = None) -> None:
+    conn = get_connection(db_path)
+    try:
+        conn.execute("DELETE FROM paiements WHERE id=?", (paiement_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def list_paiements(cas_id: int, db_path: Path | None = None) -> list[dict]:
+    conn = get_connection(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM paiements WHERE cas_id=? ORDER BY id DESC", (cas_id,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def total_paye(cas_id: int, db_path: Path | None = None) -> float:
+    conn = get_connection(db_path)
+    try:
+        row = conn.execute(
+            "SELECT COALESCE(SUM(montant), 0) AS total FROM paiements WHERE cas_id=?",
+            (cas_id,),
+        ).fetchone()
+        return float(row["total"] or 0)
+    finally:
+        conn.close()
+
+
+def list_finances(db_path: Path | None = None) -> list[dict]:
+    """Synthese financiere par cas : devis, total paye, reste du, patient."""
+    conn = get_connection(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT c.id AS cas_id, c.dents, c.statut,
+                      COALESCE(c.montant_devis, 0) AS montant_devis,
+                      COALESCE(c.devis_statut, 'Non envoye') AS devis_statut,
+                      COALESCE((SELECT SUM(montant) FROM paiements
+                                WHERE cas_id = c.id), 0) AS total_paye,
+                      p.id AS patient_id, p.nom, p.prenom
+               FROM cas c
+               JOIN patients p ON p.id = c.patient_id
+               ORDER BY c.id DESC"""
+        ).fetchall()
+        resultats = []
+        for r in rows:
+            d = dict(r)
+            d["reste_du"] = float(d["montant_devis"] or 0) - float(d["total_paye"] or 0)
+            resultats.append(d)
+        return resultats
     finally:
         conn.close()

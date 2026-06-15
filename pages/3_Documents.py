@@ -92,6 +92,9 @@ with st.container(border=True):
                     cas_id=cas.id, type_=r["type"], titre=r["titre"],
                     chemin=r["pdf_path"] or r["html_path"], format_=r["format"],
                 )
+            # Pre-remplit le suivi financier si un devis a ete inclus.
+            if "devis" in types_pack and extra_devis["total_honoraires"] > 0:
+                repo.set_montant_devis_si_vide(cas.id, extra_devis["total_honoraires"])
             reference = docgen.reference_dossier(patient, cas)
             st.session_state["pack_zip"] = {
                 "data": docgen.creer_zip_documents(resultats, reference),
@@ -184,6 +187,10 @@ if st.button("Generer le document", type="primary", use_container_width=True):
         cas_id=cas.id, type_=type_doc, titre=resultat["titre"],
         chemin=resultat["pdf_path"] or resultat["html_path"], format_=resultat["format"],
     )
+    # Pre-remplit le suivi financier a la generation d'un devis (sans ecraser
+    # un montant deja saisi dans la page Suivi financier).
+    if type_doc == "devis" and extra.get("total_honoraires", 0) > 0:
+        repo.set_montant_devis_si_vide(cas.id, extra["total_honoraires"])
     # Le resultat est conserve en session pour survivre au rerun declenche par
     # les boutons de telechargement (sinon l'apercu et les fichiers disparaissent).
     st.session_state["dernier_document"] = resultat

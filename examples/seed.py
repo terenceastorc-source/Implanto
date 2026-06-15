@@ -40,7 +40,7 @@ def run() -> None:
         print(f"+ Patient cree : {patient.nom_complet} (#{pid})")
 
         if patient.nom == "Martin":
-            repo.create_cas(Cas(
+            cid = repo.create_cas(Cas(
                 patient_id=pid, dents="36",
                 actes_prevus="Pose d'implant, Pilier implantaire, Couronne sur implant",
                 etapes="Extraction deja realisee. Pose implant J0, cicatrisation 3 mois, "
@@ -50,8 +50,11 @@ def run() -> None:
                 prochaine_action="Relancer pour signature du devis et consentement",
                 date_echeance="01/09/2026",
             ))
+            # Devis fictif accepte avec un acompte deja regle.
+            repo.set_finance(cid, 2200.0, "Accepte")
+            repo.add_paiement(cid, "20/08/2026", 700.0, "Carte bancaire", "Acompte")
         else:
-            repo.create_cas(Cas(
+            cid = repo.create_cas(Cas(
                 patient_id=pid, dents="11",
                 actes_prevus="Extraction, Greffe osseuse, Pose d'implant",
                 etapes="Extraction + comblement, cicatrisation, pose differee de l'implant.",
@@ -60,6 +63,8 @@ def run() -> None:
                 prochaine_action="Planifier la date de chirurgie",
                 date_echeance="",
             ))
+            # Devis fictif envoye, en attente de reponse.
+            repo.set_finance(cid, 1790.0, "Envoye")
 
     # Catalogue de tarifs fictif (pre-remplit les devis).
     config.save_catalogue([

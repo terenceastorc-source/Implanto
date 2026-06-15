@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS cas (
     notes            TEXT DEFAULT '',
     prochaine_action TEXT DEFAULT '',
     date_echeance    TEXT DEFAULT '',
+    montant_devis    REAL DEFAULT 0,
+    devis_statut     TEXT DEFAULT 'Non envoye',
     created_at       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (patient_id) REFERENCES patients (id) ON DELETE CASCADE
 );
@@ -42,6 +44,17 @@ CREATE TABLE IF NOT EXISTS documents (
     chemin      TEXT NOT NULL,
     format      TEXT DEFAULT 'html',
     created_at  TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (cas_id) REFERENCES cas (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS paiements (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    cas_id        INTEGER NOT NULL,
+    date_paiement TEXT DEFAULT '',
+    montant       REAL DEFAULT 0,
+    moyen         TEXT DEFAULT '',
+    notes         TEXT DEFAULT '',
+    created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (cas_id) REFERENCES cas (id) ON DELETE CASCADE
 );
 """
@@ -60,6 +73,8 @@ def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
 _MIGRATIONS_CAS = {
     "prochaine_action": "TEXT DEFAULT ''",
     "date_echeance": "TEXT DEFAULT ''",
+    "montant_devis": "REAL DEFAULT 0",
+    "devis_statut": "TEXT DEFAULT 'Non envoye'",
 }
 
 
