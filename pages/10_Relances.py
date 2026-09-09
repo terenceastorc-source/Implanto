@@ -6,6 +6,8 @@ email ou logiciel. L'outil n'envoie rien lui-meme : tout reste sur votre poste.
 
 from __future__ import annotations
 
+from datetime import date, datetime
+
 import streamlit as st
 
 from core import config
@@ -30,6 +32,81 @@ settings = config.load_settings()
 cabinet = settings.get("cabinet_nom", "le cabinet")
 tel = settings.get("cabinet_telephone", "")
 praticien = settings.get("praticien_nom", "")
+
+signature_cabinet = f"{praticien}\n{cabinet}" + (f"\nTel : {tel}" if tel else "")
+
+# --- Relances detectees automatiquement --------------------------------------
+st.subheader("A relancer aujourd'hui (detecte automatiquement)")
+st.caption(
+    "Devis envoyes sans reponse et echeances depassees, avec le texte pret a "
+    "copier pour chaque patient. Mettez a jour le statut du devis (page Suivi "
+    "financier) ou l'echeance (accueil) une fois la relance faite."
+)
+
+patients_par_id = {p.id: p for p in patients}
+tous_cas = repo.list_cas()
+aujourd_hui = date.today()
+
+devis_en_attente = [c for c in tous_cas if c.devis_statut == "Envoye"]
+echeances_depassees = []
+for c in tous_cas:
+    if c.date_echeance:
+        try:
+            d = datetime.strptime(c.date_echeance, "%d/%m/%Y").date()
+        except ValueError:
+            continue
+        if d < aujourd_hui:
+            echeances_depassees.append((d, c))
+echeances_depassees.sort(key=lambda x: x[0])
+
+if not devis_en_attente and not echeances_depassees:
+    st.info("Rien a relancer : aucun devis en attente de reponse ni echeance depassee.")
+
+for c in devis_en_attente:
+    p = patients_par_id.get(c.patient_id)
+    if p is None:
+        continue
+    montant = f" ({c.montant_devis:.0f} euros)" if c.montant_devis else ""
+    with st.expander(f"Devis en attente de reponse - {p.nom_complet} - {c.dents or 'dents a preciser'}{montant}"):
+        st.code(
+            f"""Bonjour {p.prenom or p.nom_complet},
+
+Nous revenons vers vous au sujet du devis qui vous a ete remis concernant
+{c.dents or 'votre traitement'}. Afin d'organiser la suite de votre prise en
+charge, pourriez-vous nous retourner le devis et le consentement signes, ou
+nous indiquer si vous souhaitez en discuter ?
+
+Nous restons a votre disposition pour toute question.
+
+Cordialement,
+{signature_cabinet}""".strip(),
+            language=None,
+        )
+
+for d, c in echeances_depassees:
+    p = patients_par_id.get(c.patient_id)
+    if p is None:
+        continue
+    with st.expander(
+        f"Echeance depassee ({d.strftime('%d/%m/%Y')}) - {p.nom_complet} - "
+        f"{c.prochaine_action or 'action a preciser'}"
+    ):
+        st.write(f"Action prevue : **{c.prochaine_action or 'non renseignee'}**")
+        st.code(
+            f"""Bonjour {p.prenom or p.nom_complet},
+
+Nous souhaitons faire le point avec vous sur la suite de votre prise en charge
+({c.dents or 'votre traitement'}). Pourriez-vous nous recontacter{f' au {tel}' if tel else ''}
+afin de convenir d'un rendez-vous ou de la marche a suivre ?
+
+Cordialement,
+{signature_cabinet}""".strip(),
+            language=None,
+        )
+
+# --- Relances manuelles par patient ------------------------------------------
+st.divider()
+st.subheader("Relances manuelles par patient")
 
 pmap = {p.id: p.nom_complet for p in patients}
 patient_id = st.selectbox("Patient", options=list(pmap.keys()), format_func=lambda k: pmap[k])

@@ -7,6 +7,7 @@ import re
 import streamlit as st
 
 from core.database import init_db
+from core.imports import analyser_csv_patients
 from core.models import Patient
 from core import repository as repo
 
@@ -113,6 +114,50 @@ if choix:
             use_container_width=True,
             hide_index=True,
         )
+
+# --- Import CSV (gain de temps : recuperer une liste existante) --------------
+st.divider()
+with st.expander("Importer des patients depuis un fichier CSV"):
+    st.caption(
+        "Recuperez d'un coup votre liste de patients depuis un tableur "
+        "(Excel : Enregistrer sous > CSV) ou l'export d'un autre logiciel. "
+        "Colonnes reconnues : Nom, Prenom, Date de naissance, Telephone, Email, Notes. "
+        "Le fichier est lu localement, rien n'est envoye a l'exterieur."
+    )
+    resultat_import = st.session_state.pop("import_resultat", None)
+    if resultat_import:
+        crees, doublons = resultat_import
+        message = f"{crees} patient(s) importe(s)."
+        if doublons:
+            message += f" {doublons} doublon(s) ignore(s)."
+        st.success(message)
+
+    fichier = st.file_uploader("Fichier CSV", type=["csv", "txt"])
+    if fichier is not None:
+        lignes, alertes = analyser_csv_patients(fichier.getvalue())
+        for a in alertes:
+            st.warning(a)
+        if lignes:
+            st.write(f"**{len(lignes)} patient(s)** detecte(s) dans le fichier :")
+            st.dataframe(
+                [
+                    {
+                        "Nom": l["nom"], "Prenom": l["prenom"],
+                        "Naissance": l["date_naissance"],
+                        "Tel": l["telephone"], "Email": l["email"],
+                    }
+                    for l in lignes
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
+            st.caption(
+                "Les doublons (meme nom + prenom + date de naissance qu'un patient "
+                "deja enregistre) seront ignores automatiquement."
+            )
+            if st.button("Importer ces patients", type="primary"):
+                st.session_state["import_resultat"] = repo.importer_patients(lignes)
+                st.rerun()
 
 # --- Liste complete ---------------------------------------------------------
 st.divider()

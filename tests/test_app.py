@@ -359,6 +359,85 @@ def test_set_suivi_marque_fait_et_reporte(db):
     assert cas.date_echeance == ""
 
 
+# --- Import CSV de patients -------------------------------------------------
+
+def test_analyser_csv_patients_entetes_tolerantes():
+    from core.imports import analyser_csv_patients
+
+    contenu = (
+        "Nom;Prénom;Date de naissance;Tél;E-mail\n"
+        "Martin;Claire;12/04/1971;0601020304;claire@exemple.fr\n"
+        ";;;;\n"  # ligne vide -> ignoree
+        "Dubois;Hugo;03/09/1985;;\n"
+    ).encode("utf-8")
+    lignes, alertes = analyser_csv_patients(contenu)
+    assert len(lignes) == 2
+    assert lignes[0]["nom"] == "Martin"
+    assert lignes[0]["prenom"] == "Claire"
+    assert lignes[0]["date_naissance"] == "12/04/1971"
+    assert lignes[0]["telephone"] == "0601020304"
+    assert lignes[0]["email"] == "claire@exemple.fr"
+    assert any("ignoree" in a for a in alertes)
+
+
+def test_analyser_csv_patients_sans_colonnes_obligatoires():
+    from core.imports import analyser_csv_patients
+
+    lignes, alertes = analyser_csv_patients(b"Age,Ville\n50,Paris\n")
+    assert lignes == []
+    assert alertes  # message d'erreur explicite
+
+
+def test_importer_patients_ignore_les_doublons(db):
+    repo.create_patient(
+        Patient(nom="Martin", prenom="Claire", date_naissance="12/04/1971"), db_path=db
+    )
+    crees, doublons = repo.importer_patients(
+        [
+            {"nom": "Martin", "prenom": "Claire", "date_naissance": "12/04/1971"},
+            {"nom": "Nouveau", "prenom": "Patient", "date_naissance": ""},
+            {"nom": "Nouveau", "prenom": "Patient", "date_naissance": ""},  # doublon interne
+        ],
+        db_path=db,
+    )
+    assert crees == 1
+    assert doublons == 2
+    assert len(repo.list_patients(db_path=db)) == 2
+
+
+# --- Duplication de cas -----------------------------------------------------
+
+def test_dupliquer_cas(db):
+    pid = repo.create_patient(Patient(nom="Dup", prenom="Test"), db_path=db)
+    cid = repo.create_cas(
+        Cas(patient_id=pid, dents="36", actes_prevus="Pose d'implant",
+            etapes="Etape 1", statut="Termine", notes="prive",
+            date_chirurgie="01/06/2026", prochaine_action="Controle",
+            date_echeance="01/07/2026"),
+        db_path=db,
+    )
+    nouveau_id = repo.dupliquer_cas(cid, db_path=db)
+    copie = repo.get_cas(nouveau_id, db_path=db)
+    assert copie.dents == "36"
+    assert copie.actes_prevus == "Pose d'implant"
+    assert copie.etapes == "Etape 1"
+    assert copie.prochaine_action == "Controle"
+    # Champs propres au dossier : remis a zero.
+    assert copie.statut == "A preparer"
+    assert copie.notes == ""
+    assert copie.date_chirurgie == ""
+    assert copie.date_echeance == ""
+
+
+def test_dupliquer_cas_vers_autre_patient(db):
+    pid1 = repo.create_patient(Patient(nom="Source", prenom="A"), db_path=db)
+    pid2 = repo.create_patient(Patient(nom="Cible", prenom="B"), db_path=db)
+    cid = repo.create_cas(Cas(patient_id=pid1, dents="11"), db_path=db)
+    nouveau_id = repo.dupliquer_cas(cid, patient_id_cible=pid2, db_path=db)
+    assert repo.get_cas(nouveau_id, db_path=db).patient_id == pid2
+    assert len(repo.list_cas(patient_id=pid2, db_path=db)) == 1
+
+
 # --- Confidentialite : aucun appel externe dans le code metier --------------
 
 def test_aucun_appel_externe_dans_le_code():

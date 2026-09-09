@@ -48,6 +48,10 @@ cas = repo.get_cas(choix) if choix else Cas(patient_id=patient_id)
 if cas.id:
     patient = repo.get_patient(patient_id)
     st.caption(f"Reference du dossier : **{docgen.reference_dossier(patient, cas)}**")
+    if st.session_state.pop("cas_duplique", None):
+        st.success(
+            "Cas duplique : verifiez les dents et les dates, puis enregistrez."
+        )
     # Un dossier existant est selectionne : on oublie un eventuel pre-remplissage.
     st.session_state.pop("cas_prefill", None)
 else:
@@ -170,6 +174,28 @@ if enregistrer:
             )
         st.session_state.pop("cas_prefill", None)
         st.rerun()
+
+# --- Duplication en 1 clic ---------------------------------------------------
+if choix:
+    with st.expander("Dupliquer ce cas (gain de temps)"):
+        st.caption(
+            "Cree un nouveau cas avec les memes dents, actes et etapes, pour ce "
+            "patient ou un autre. Le statut repart au debut ; dates, notes, "
+            "finances et documents ne sont pas copies."
+        )
+        cible_id = st.selectbox(
+            "Dupliquer pour le patient",
+            options=patient_ids,
+            index=patient_ids.index(patient_id),
+            format_func=lambda k: patient_map[k],
+            key="dupli_cible",
+        )
+        if st.button("Dupliquer ce cas", use_container_width=True):
+            nouveau_id = repo.dupliquer_cas(choix, cible_id)
+            st.session_state["focus_patient_id"] = cible_id
+            st.session_state["focus_cas_id"] = nouveau_id
+            st.session_state["cas_duplique"] = True
+            st.rerun()
 
 # --- Suppression securisee --------------------------------------------------
 if choix:

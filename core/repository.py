@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 
 from .database import get_connection
-from .models import Cas, Patient
+from .models import STATUTS, Cas, Patient
 
 
 # --- Patients ---------------------------------------------------------------
@@ -81,6 +81,42 @@ def get_patient(patient_id: int, db_path: Path | None = None) -> Patient | None:
         return _row_to_patient(row) if row else None
     finally:
         conn.close()
+
+
+def importer_patients(lignes: list[dict], db_path: Path | None = None) -> tuple[int, int]:
+    """Cree les patients d'un import CSV en evitant les doublons.
+
+    Un doublon = meme nom + prenom + date de naissance (insensible a la casse)
+    qu'un patient deja enregistre. Retourne (crees, doublons_ignores).
+    """
+    existants = {
+        (p.nom.strip().lower(), p.prenom.strip().lower(), p.date_naissance.strip())
+        for p in list_patients(db_path)
+    }
+    crees, doublons = 0, 0
+    for ligne in lignes:
+        cle = (
+            ligne.get("nom", "").strip().lower(),
+            ligne.get("prenom", "").strip().lower(),
+            ligne.get("date_naissance", "").strip(),
+        )
+        if cle in existants:
+            doublons += 1
+            continue
+        create_patient(
+            Patient(
+                nom=ligne.get("nom", "").strip(),
+                prenom=ligne.get("prenom", "").strip(),
+                date_naissance=ligne.get("date_naissance", "").strip(),
+                telephone=ligne.get("telephone", "").strip(),
+                email=ligne.get("email", "").strip(),
+                notes=ligne.get("notes", "").strip(),
+            ),
+            db_path,
+        )
+        existants.add(cle)
+        crees += 1
+    return crees, doublons
 
 
 # --- Cas implantaires -------------------------------------------------------
@@ -168,6 +204,30 @@ def get_cas(cas_id: int, db_path: Path | None = None) -> Cas | None:
         return _row_to_cas(row) if row else None
     finally:
         conn.close()
+
+
+def dupliquer_cas(
+    cas_id: int, patient_id_cible: int | None = None, db_path: Path | None = None,
+) -> int:
+    """Cree un nouveau cas a partir d'un cas existant (gain de temps).
+
+    Copie les dents, actes, etapes et la prochaine action ; remet le statut au
+    depart et vide les dates (chirurgie, echeance) et les notes, qui sont
+    propres a chaque dossier. Ne copie ni finance ni documents.
+    Retourne l'identifiant du nouveau cas.
+    """
+    source = get_cas(cas_id, db_path)
+    if source is None:
+        raise ValueError(f"Cas #{cas_id} introuvable.")
+    copie = Cas(
+        patient_id=patient_id_cible or source.patient_id,
+        dents=source.dents,
+        actes_prevus=source.actes_prevus,
+        etapes=source.etapes,
+        statut=STATUTS[0],
+        prochaine_action=source.prochaine_action,
+    )
+    return create_cas(copie, db_path)
 
 
 # --- Documents generes ------------------------------------------------------
