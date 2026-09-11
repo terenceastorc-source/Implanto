@@ -35,6 +35,12 @@ st.caption(
     "Il n'etablit aucun diagnostic et ne remplace pas le jugement clinique du praticien."
 )
 
+# Raccourcis vers les actions les plus frequentes (gain de temps).
+liens = st.columns(3)
+liens[0].page_link("pages/0_Dossier_express.py", label="Nouveau dossier express")
+liens[1].page_link("pages/10_Relances.py", label="Relances du jour")
+liens[2].page_link("pages/3_Documents.py", label="Generer des documents")
+
 settings = config.load_settings()
 patients = repo.list_patients()
 cas = repo.list_cas()

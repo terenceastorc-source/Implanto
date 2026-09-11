@@ -87,6 +87,15 @@ VARIABLES_SPECIFIQUES: dict[str, list[tuple[str, str]]] = {
     ],
     "instructions_preop": [("consignes_specifiques", "Consignes specifiques")],
     "instructions_postop": [("consignes_specifiques", "Consignes specifiques")],
+    "synthese_dossier": [
+        ("prochaine_action", "Prochaine action administrative prevue"),
+        ("date_echeance", "Echeance de la prochaine action"),
+        ("montant_devis", "Montant du devis (suivi financier)"),
+        ("devis_statut", "Statut du devis (envoye, accepte...)"),
+        ("total_paye", "Total des paiements enregistres"),
+        ("reste_du", "Reste du (devis - paiements)"),
+        ("documents_generes", "Liste des documents deja generes pour le cas"),
+    ],
 }
 
 # Detection de WeasyPrint (optionnel). En cas d'absence, on reste en HTML.

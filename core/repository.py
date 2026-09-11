@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import date, timedelta
 from pathlib import Path
 
 from .database import get_connection
-from .models import STATUTS, Cas, Patient
+from .models import STATUTS, SUIVI_AUTO, Cas, Patient
 
 
 # --- Patients ---------------------------------------------------------------
@@ -217,6 +218,30 @@ def set_statut(cas_id: int, statut: str, db_path: Path | None = None) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def avancer_statut(cas_id: int, db_path: Path | None = None) -> tuple[str, str]:
+    """Passe un cas au statut suivant et propose un rappel administratif.
+
+    Si aucune prochaine action n'est deja renseignee et que le nouveau statut
+    figure dans SUIVI_AUTO, un rappel par defaut est cree avec son echeance.
+    Retourne (nouveau_statut, action_creee) ; action_creee est vide si aucun
+    rappel n'a ete ajoute.
+    """
+    cas = get_cas(cas_id, db_path)
+    if cas is None:
+        raise ValueError(f"Cas #{cas_id} introuvable.")
+    if cas.statut not in STATUTS or cas.statut == STATUTS[-1]:
+        return cas.statut, ""
+    suivant = STATUTS[STATUTS.index(cas.statut) + 1]
+    set_statut(cas_id, suivant, db_path)
+    action_creee = ""
+    if not (cas.prochaine_action or "").strip() and suivant in SUIVI_AUTO:
+        action, delai = SUIVI_AUTO[suivant]
+        echeance = (date.today() + timedelta(days=delai)).strftime("%d/%m/%Y")
+        set_suivi(cas_id, action, echeance, db_path)
+        action_creee = action
+    return suivant, action_creee
 
 
 def dupliquer_cas(

@@ -1,0 +1,63 @@
+{% extends "_base.html.j2" %}
+{% block titre_page %}Synthese de dossier{% endblock %}
+
+{% block contenu %}
+<h1>Synthese de dossier - {{ patient_nom_complet }}</h1>
+
+<div class="bloc-patient">
+  <strong>Patient :</strong> {{ patient_nom_complet }}<br>
+  {% if patient_date_naissance %}Ne(e) le : {{ patient_date_naissance }}<br>{% endif %}
+  {% if patient_telephone %}Telephone : {{ patient_telephone }}<br>{% endif %}
+  {% if patient_email %}Email : {{ patient_email }}{% endif %}
+</div>
+
+<h2>Cas implantaire</h2>
+<table>
+  <tr><th>Dent(s) concernee(s)</th><td>{{ dents | default("A preciser") }}</td></tr>
+  <tr><th>Actes prevus</th><td>{{ actes_prevus | default("-") }}</td></tr>
+  <tr><th>Statut administratif</th><td>{{ statut }}</td></tr>
+  {% if date_chirurgie %}<tr><th>Date de chirurgie prevue</th><td>{{ date_chirurgie }}</td></tr>{% endif %}
+</table>
+{% if etapes %}
+<h2>Etapes prevues</h2>
+<div class="pre">{{ etapes }}</div>
+{% endif %}
+
+{% if prochaine_action %}
+<h2>Suivi administratif</h2>
+<table>
+  <tr><th>Prochaine action</th><td>{{ prochaine_action }}</td></tr>
+  {% if date_echeance %}<tr><th>Echeance</th><td>{{ date_echeance }}</td></tr>{% endif %}
+</table>
+{% endif %}
+
+{% if montant_devis %}
+<h2>Suivi financier</h2>
+<table>
+  <tr><th>Montant du devis</th><td class="num">{{ "%.2f" | format(montant_devis | float) }} EUR</td></tr>
+  <tr><th>Statut du devis</th><td>{{ devis_statut }}</td></tr>
+  <tr><th>Total regle</th><td class="num">{{ "%.2f" | format(total_paye | default(0) | float) }} EUR</td></tr>
+  <tr class="total"><th>Reste du</th><td class="num">{{ "%.2f" | format(reste_du | default(0) | float) }} EUR</td></tr>
+</table>
+{% endif %}
+
+{% if documents_generes %}
+<h2>Documents deja generes</h2>
+<ul>
+  {% for doc in documents_generes %}
+  <li>{{ doc }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if cas_notes %}
+<h2>Notes du dossier</h2>
+<div class="pre">{{ cas_notes }}</div>
+{% endif %}
+
+<p class="mention">
+  Synthese administrative du dossier au {{ date_jour }}. Ce document recapitule
+  les informations saisies dans l'outil ; il ne constitue pas un compte rendu
+  clinique.
+</p>
+{% endblock %}

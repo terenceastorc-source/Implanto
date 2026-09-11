@@ -52,6 +52,9 @@ if cas.id:
         st.success(
             "Cas duplique : verifiez les dents et les dates, puis enregistrez."
         )
+    flash = st.session_state.pop("statut_flash", None)
+    if flash:
+        st.success(flash)
     # Avancement du statut en 1 clic, sans passer par le formulaire.
     if cas.statut in STATUTS and cas.statut != STATUTS[-1]:
         statut_suivant = STATUTS[STATUTS.index(cas.statut) + 1]
@@ -61,7 +64,11 @@ if cas.id:
             f"Passer a l'etape suivante : {statut_suivant}",
             use_container_width=True,
         ):
-            repo.set_statut(cas.id, statut_suivant)
+            nouveau, action_creee = repo.avancer_statut(cas.id)
+            message = f"Statut mis a jour : {nouveau}."
+            if action_creee:
+                message += f" Rappel ajoute : {action_creee}."
+            st.session_state["statut_flash"] = message
             st.rerun()
     # Un dossier existant est selectionne : on oublie un eventuel pre-remplissage.
     st.session_state.pop("cas_prefill", None)

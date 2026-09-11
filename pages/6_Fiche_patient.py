@@ -7,11 +7,13 @@ consulter une situation en quelques secondes.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import streamlit as st
 
 from core.database import init_db
 from core import documents as docgen
-from core.models import STATUTS
+from core.models import STATUTS, TYPES_DOCUMENTS
 from core import repository as repo
 
 st.set_page_config(page_title="Fiche patient", layout="wide")
@@ -93,6 +95,47 @@ else:
                 else:
                     etapes_affichees.append(f"[ ] {s}")
             st.markdown("**Avancement** : " + "  -  ".join(etapes_affichees))
+
+            # Synthese de dossier imprimable (1 clic, tout le dossier resume).
+            if st.button(
+                "Generer la synthese du dossier",
+                key=f"synthese_{cas.id}",
+                help="Document imprimable recapitulant le dossier (cas, suivi, "
+                     "finance, documents). Utile avant un rendez-vous.",
+            ):
+                total = repo.total_paye(cas.id)
+                types_generes = repo.types_documents_generes(cas.id)
+                extra = {
+                    "prochaine_action": cas.prochaine_action,
+                    "date_echeance": cas.date_echeance,
+                    "montant_devis": cas.montant_devis,
+                    "devis_statut": cas.devis_statut,
+                    "total_paye": total,
+                    "reste_du": float(cas.montant_devis or 0) - total,
+                    "documents_generes": sorted(
+                        TYPES_DOCUMENTS.get(t, t) for t in types_generes
+                    ),
+                }
+                resultat = docgen.generer_document(
+                    patient, cas, "synthese_dossier", extra=extra
+                )
+                repo.record_document(
+                    cas.id, resultat["type"], resultat["titre"],
+                    resultat["pdf_path"] or resultat["html_path"],
+                    resultat["format"],
+                )
+                st.session_state[f"synthese_resultat_{cas.id}"] = resultat
+
+            resultat = st.session_state.get(f"synthese_resultat_{cas.id}")
+            if resultat:
+                chemin = resultat["pdf_path"] or resultat["html_path"]
+                st.success(f"Synthese generee ({resultat['format'].upper()}).")
+                st.download_button(
+                    "Telecharger la synthese",
+                    data=Path(chemin).read_bytes(),
+                    file_name=Path(chemin).name,
+                    key=f"dl_synthese_{cas.id}",
+                )
 
             # Documents generes pour ce cas.
             docs = repo.list_documents(cas.id)

@@ -31,6 +31,17 @@ ACTES = [
     "Depose / revision",
 ]
 
+# Rappel administratif propose automatiquement quand un cas atteint un statut
+# (action par defaut, delai en jours pour l'echeance). Applique uniquement si
+# aucune prochaine action n'est deja renseignee sur le cas.
+SUIVI_AUTO = {
+    "Devis envoye": ("Relancer pour signature du devis et du consentement", 14),
+    "Consentement signe": ("Planifier la date de chirurgie", 7),
+    "Chirurgie prevue": ("Verifier le dossier administratif avant la chirurgie", 7),
+    "Chirurgie realisee": ("Programmer le rendez-vous de controle", 10),
+    "Prothese en cours": ("Faire le point sur l'avancement de la prothese", 21),
+}
+
 # Statuts d'acceptation d'un devis (suivi financier, purement administratif).
 DEVIS_STATUTS = [
     "Non envoye",
@@ -59,6 +70,7 @@ TYPES_DOCUMENTS = {
     "instructions_preop": "Instructions pre-operatoires",
     "instructions_postop": "Instructions post-operatoires",
     "checklist_preop": "Checklist administrative avant chirurgie",
+    "synthese_dossier": "Synthese de dossier",
 }
 
 

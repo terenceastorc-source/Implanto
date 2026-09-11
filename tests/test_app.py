@@ -466,6 +466,75 @@ def test_types_documents_generes(db):
     }
 
 
+# --- Avancement de statut avec rappel automatique ---------------------------
+
+def test_avancer_statut_cree_un_rappel_auto(db):
+    pid = repo.create_patient(Patient(nom="Auto", prenom="Rappel"), db_path=db)
+    cid = repo.create_cas(
+        Cas(patient_id=pid, dents="36", statut="A preparer"), db_path=db
+    )
+    nouveau, action = repo.avancer_statut(cid, db_path=db)
+    assert nouveau == "Devis envoye"
+    assert action  # un rappel a ete propose
+    cas = repo.get_cas(cid, db_path=db)
+    assert cas.statut == "Devis envoye"
+    assert cas.prochaine_action == action
+    assert cas.date_echeance  # echeance calculee
+
+
+def test_avancer_statut_ne_remplace_pas_une_action_existante(db):
+    pid = repo.create_patient(Patient(nom="Auto", prenom="Existant"), db_path=db)
+    cid = repo.create_cas(
+        Cas(patient_id=pid, dents="36", statut="A preparer",
+            prochaine_action="Action deja prevue", date_echeance="01/10/2026"),
+        db_path=db,
+    )
+    nouveau, action = repo.avancer_statut(cid, db_path=db)
+    assert nouveau == "Devis envoye"
+    assert action == ""  # pas de rappel ajoute
+    cas = repo.get_cas(cid, db_path=db)
+    assert cas.prochaine_action == "Action deja prevue"
+    assert cas.date_echeance == "01/10/2026"
+
+
+def test_avancer_statut_sans_effet_sur_dernier_statut(db):
+    pid = repo.create_patient(Patient(nom="Auto", prenom="Fin"), db_path=db)
+    cid = repo.create_cas(
+        Cas(patient_id=pid, dents="36", statut="Termine"), db_path=db
+    )
+    nouveau, action = repo.avancer_statut(cid, db_path=db)
+    assert nouveau == "Termine"
+    assert action == ""
+    assert repo.get_cas(cid, db_path=db).statut == "Termine"
+
+
+# --- Synthese de dossier ------------------------------------------------------
+
+def test_synthese_dossier_contient_suivi_et_finance():
+    patient = Patient(id=4, nom="Martin", prenom="Claire")
+    cas = Cas(id=5, patient_id=4, dents="36", actes_prevus="Pose d'implant",
+              statut="Devis envoye")
+    extra = {
+        "prochaine_action": "Relancer le patient",
+        "date_echeance": "01/10/2026",
+        "montant_devis": 2200.0,
+        "devis_statut": "Accepte",
+        "total_paye": 700.0,
+        "reste_du": 1500.0,
+        "documents_generes": ["Devis implantaire", "Consentement eclaire"],
+    }
+    contexte = docgen.build_context(
+        patient, cas, settings=config.DEFAULT_SETTINGS, extra=extra
+    )
+    html = docgen.render_html("synthese_dossier", contexte)
+    assert "Claire Martin" in html
+    assert "Relancer le patient" in html
+    assert "2200.00" in html
+    assert "1500.00" in html
+    assert "Devis implantaire" in html
+    assert "{{" not in html
+
+
 # --- Confidentialite : aucun appel externe dans le code metier --------------
 
 def test_aucun_appel_externe_dans_le_code():
