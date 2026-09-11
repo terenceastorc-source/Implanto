@@ -117,6 +117,55 @@ else:
 
 st.divider()
 
+# --- Chirurgies a venir : controle administratif ----------------------------
+st.subheader("Chirurgies a venir : controle administratif")
+st.caption(
+    "Verification automatique, pour chaque chirurgie planifiee, que le dossier "
+    "administratif est complet : devis accepte, consentement et instructions "
+    "pre-operatoires generes. Controle purement administratif."
+)
+
+chirurgies = []
+for c in cas:
+    d = _parse_date(c.date_chirurgie)
+    if d is not None and d >= aujourd_hui:
+        chirurgies.append((d, c))
+chirurgies.sort(key=lambda x: x[0])
+
+if chirurgies:
+    patients_par_id = {p.id: p for p in patients}
+    for d, c in chirurgies:
+        p = patients_par_id.get(c.patient_id)
+        if p is None:
+            continue
+        docs_generes = repo.types_documents_generes(c.id)
+        manques = []
+        if c.devis_statut != "Accepte":
+            manques.append(f"devis non accepte ({c.devis_statut.lower()})")
+        if "consentement" not in docs_generes:
+            manques.append("consentement non genere")
+        if "instructions_preop" not in docs_generes:
+            manques.append("instructions pre-op non generees")
+
+        ligne = st.columns([2, 3, 4, 2])
+        ligne[0].write(f"**{d.strftime('%d/%m/%Y')}**")
+        ligne[1].write(f"{p.nom_complet} - {c.dents or 'dents a preciser'}")
+        if manques:
+            ligne[2].markdown(f":orange[A completer : {', '.join(manques)}]")
+        else:
+            ligne[2].markdown(":green[Dossier administratif complet]")
+        if ligne[3].button("Ouvrir", key=f"chir_{c.id}", help="Ouvrir le dossier"):
+            st.session_state["focus_patient_id"] = c.patient_id
+            st.session_state["focus_cas_id"] = c.id
+            st.switch_page("pages/2_Cas_implantaires.py")
+else:
+    st.info(
+        "Aucune chirurgie planifiee. Renseignez la date de chirurgie d'un cas "
+        "pour activer le controle automatique du dossier."
+    )
+
+st.divider()
+
 col_gauche, col_droite = st.columns(2)
 
 # --- Repartition par statut -------------------------------------------------

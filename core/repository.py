@@ -206,6 +206,19 @@ def get_cas(cas_id: int, db_path: Path | None = None) -> Cas | None:
         conn.close()
 
 
+def set_statut(cas_id: int, statut: str, db_path: Path | None = None) -> None:
+    """Met a jour uniquement le statut d'un cas (bouton 'etape suivante').
+
+    Fonction dediee : ne touche a aucun autre champ du dossier.
+    """
+    conn = get_connection(db_path)
+    try:
+        conn.execute("UPDATE cas SET statut=? WHERE id=?", (statut, cas_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def dupliquer_cas(
     cas_id: int, patient_id_cible: int | None = None, db_path: Path | None = None,
 ) -> int:
@@ -256,6 +269,18 @@ def list_documents(cas_id: int, db_path: Path | None = None) -> list[dict]:
             "SELECT * FROM documents WHERE cas_id=? ORDER BY id DESC", (cas_id,)
         ).fetchall()
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def types_documents_generes(cas_id: int, db_path: Path | None = None) -> set[str]:
+    """Types de documents deja generes pour un cas (controle avant chirurgie)."""
+    conn = get_connection(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT DISTINCT type FROM documents WHERE cas_id=?", (cas_id,)
+        ).fetchall()
+        return {r["type"] for r in rows}
     finally:
         conn.close()
 

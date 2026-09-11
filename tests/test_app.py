@@ -438,6 +438,34 @@ def test_dupliquer_cas_vers_autre_patient(db):
     assert len(repo.list_cas(patient_id=pid2, db_path=db)) == 1
 
 
+# --- Etape suivante / controle avant chirurgie ------------------------------
+
+def test_set_statut_ne_touche_que_le_statut(db):
+    pid = repo.create_patient(Patient(nom="Statut", prenom="Test"), db_path=db)
+    cid = repo.create_cas(
+        Cas(patient_id=pid, dents="36", statut="A preparer",
+            prochaine_action="Envoyer devis", notes="memo"),
+        db_path=db,
+    )
+    repo.set_statut(cid, "Devis envoye", db_path=db)
+    cas = repo.get_cas(cid, db_path=db)
+    assert cas.statut == "Devis envoye"
+    assert cas.prochaine_action == "Envoyer devis"
+    assert cas.notes == "memo"
+
+
+def test_types_documents_generes(db):
+    pid = repo.create_patient(Patient(nom="Doc", prenom="Test"), db_path=db)
+    cid = repo.create_cas(Cas(patient_id=pid, dents="11"), db_path=db)
+    assert repo.types_documents_generes(cid, db_path=db) == set()
+    repo.record_document(cid, "consentement", "Consentement", "x.html", "html", db_path=db)
+    repo.record_document(cid, "consentement", "Consentement v2", "y.html", "html", db_path=db)
+    repo.record_document(cid, "instructions_preop", "Pre-op", "z.html", "html", db_path=db)
+    assert repo.types_documents_generes(cid, db_path=db) == {
+        "consentement", "instructions_preop"
+    }
+
+
 # --- Confidentialite : aucun appel externe dans le code metier --------------
 
 def test_aucun_appel_externe_dans_le_code():

@@ -52,6 +52,17 @@ if cas.id:
         st.success(
             "Cas duplique : verifiez les dents et les dates, puis enregistrez."
         )
+    # Avancement du statut en 1 clic, sans passer par le formulaire.
+    if cas.statut in STATUTS and cas.statut != STATUTS[-1]:
+        statut_suivant = STATUTS[STATUTS.index(cas.statut) + 1]
+        cols_statut = st.columns([2, 2])
+        cols_statut[0].write(f"Statut actuel : **{cas.statut}**")
+        if cols_statut[1].button(
+            f"Passer a l'etape suivante : {statut_suivant}",
+            use_container_width=True,
+        ):
+            repo.set_statut(cas.id, statut_suivant)
+            st.rerun()
     # Un dossier existant est selectionne : on oublie un eventuel pre-remplissage.
     st.session_state.pop("cas_prefill", None)
 else:

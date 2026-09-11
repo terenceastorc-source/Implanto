@@ -6,7 +6,7 @@ email ou logiciel. L'outil n'envoie rien lui-meme : tout reste sur votre poste.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import streamlit as st
 
@@ -82,6 +82,13 @@ Cordialement,
 {signature_cabinet}""".strip(),
             language=None,
         )
+        boutons = st.columns(2)
+        if boutons[0].button("Le devis a ete accepte", key=f"devis_ok_{c.id}"):
+            repo.set_finance(c.id, c.montant_devis, "Accepte")
+            st.rerun()
+        if boutons[1].button("Le devis a ete refuse", key=f"devis_ko_{c.id}"):
+            repo.set_finance(c.id, c.montant_devis, "Refuse")
+            st.rerun()
 
 for d, c in echeances_depassees:
     p = patients_par_id.get(c.patient_id)
@@ -103,6 +110,14 @@ Cordialement,
 {signature_cabinet}""".strip(),
             language=None,
         )
+        boutons = st.columns(2)
+        if boutons[0].button("Relance faite", key=f"ech_fait_{c.id}"):
+            repo.set_suivi(c.id, "", "")
+            st.rerun()
+        if boutons[1].button("Reporter de 7 jours", key=f"ech_report_{c.id}"):
+            nouvelle = (aujourd_hui + timedelta(days=7)).strftime("%d/%m/%Y")
+            repo.set_suivi(c.id, c.prochaine_action, nouvelle)
+            st.rerun()
 
 # --- Relances manuelles par patient ------------------------------------------
 st.divider()
