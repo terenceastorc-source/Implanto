@@ -36,10 +36,11 @@ st.caption(
 )
 
 # Raccourcis vers les actions les plus frequentes (gain de temps).
-liens = st.columns(3)
-liens[0].page_link("pages/0_Dossier_express.py", label="Nouveau dossier express")
-liens[1].page_link("pages/10_Relances.py", label="Relances du jour")
-liens[2].page_link("pages/3_Documents.py", label="Generer des documents")
+liens = st.columns(4)
+liens[0].page_link("pages/00_Ma_journee.py", label="Ma journee")
+liens[1].page_link("pages/0_Dossier_express.py", label="Nouveau dossier express")
+liens[2].page_link("pages/10_Relances.py", label="Relances du jour")
+liens[3].page_link("pages/3_Documents.py", label="Generer des documents")
 
 settings = config.load_settings()
 patients = repo.list_patients()

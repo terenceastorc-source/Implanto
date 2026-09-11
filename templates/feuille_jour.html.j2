@@ -1,0 +1,63 @@
+{% extends "_base.html.j2" %}
+{% block titre_page %}Feuille de journee{% endblock %}
+
+{% block contenu %}
+<h1>Feuille de journee - {{ date_jour_complet }}</h1>
+
+<h2>Chirurgies du jour</h2>
+{% if chirurgies %}
+<table>
+  <tr>
+    <th>Patient</th><th>Dent(s)</th><th>Actes prevus</th>
+    <th>Dossier administratif</th>
+  </tr>
+  {% for c in chirurgies %}
+  <tr>
+    <td>{{ c.patient }}</td>
+    <td>{{ c.dents }}</td>
+    <td>{{ c.actes }}</td>
+    <td>{{ c.etat_dossier }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>Aucune chirurgie prevue aujourd'hui.</p>
+{% endif %}
+
+<h2>Rappels a traiter (dus aujourd'hui ou en retard)</h2>
+{% if rappels %}
+<table>
+  <tr><th>Patient</th><th>Action</th><th>Echeance</th></tr>
+  {% for r in rappels %}
+  <tr>
+    <td>{{ r.patient }}</td>
+    <td>{{ r.action }}</td>
+    <td>{{ r.echeance }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>Aucun rappel a traiter.</p>
+{% endif %}
+
+<h2>Devis en attente de reponse</h2>
+{% if devis_attente %}
+<table>
+  <tr><th>Patient</th><th>Dent(s)</th><th>Montant</th></tr>
+  {% for d in devis_attente %}
+  <tr>
+    <td>{{ d.patient }}</td>
+    <td>{{ d.dents }}</td>
+    <td class="num">{% if d.montant %}{{ "%.2f" | format(d.montant | float) }} EUR{% else %}-{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>Aucun devis en attente de reponse.</p>
+{% endif %}
+
+<p class="mention">
+  Feuille de travail administrative generee au {{ date_jour }} a partir des
+  informations saisies dans l'outil. A verifier par le praticien.
+</p>
+{% endblock %}

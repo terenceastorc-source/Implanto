@@ -13,3 +13,11 @@ headless = true
 [runner]
 # Affiche les erreurs eventuelles dans l'interface pour faciliter le diagnostic.
 fastReruns = true
+
+[theme]
+# Theme aux couleurs des documents du cabinet (bleu institutionnel).
+base = "light"
+primaryColor = "#2c3e7a"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f7f8fc"
+textColor = "#1a1a1a"

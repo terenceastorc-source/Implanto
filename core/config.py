@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 # --- Version de l'outil (reportee dans le pied de page des documents) -------
-APP_VERSION = "5.3"
+APP_VERSION = "5.4"
 
 # --- Arborescence du projet -------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent

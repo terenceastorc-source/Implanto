@@ -535,6 +535,47 @@ def test_synthese_dossier_contient_suivi_et_finance():
     assert "{{" not in html
 
 
+# --- Feuille de journee -------------------------------------------------------
+
+def test_feuille_jour_rendu_complet():
+    contexte = {
+        **config.DEFAULT_SETTINGS,
+        "date_jour_complet": "Jeudi 11 septembre 2026",
+        "date_jour": "11/09/2026",
+        "chirurgies": [
+            {"patient": "Claire Martin", "dents": "36",
+             "actes": "Pose d'implant", "etat_dossier": "Complet"},
+        ],
+        "rappels": [
+            {"patient": "Hugo Dubois", "action": "Relancer le devis",
+             "echeance": "10/09/2026"},
+        ],
+        "devis_attente": [
+            {"patient": "Hugo Dubois", "dents": "11", "montant": 1790.0},
+        ],
+    }
+    html = docgen.render_html("feuille_jour", contexte)
+    assert "Jeudi 11 septembre 2026" in html
+    assert "Claire Martin" in html
+    assert "Relancer le devis" in html
+    assert "1790.00" in html
+    assert "{{" not in html
+
+
+def test_feuille_jour_rendu_vide():
+    """Une journee sans rien a faire doit rendre sans erreur."""
+    contexte = {
+        **config.DEFAULT_SETTINGS,
+        "date_jour_complet": "Jeudi 11 septembre 2026",
+        "date_jour": "11/09/2026",
+        "chirurgies": [], "rappels": [], "devis_attente": [],
+    }
+    html = docgen.render_html("feuille_jour", contexte)
+    assert "Aucune chirurgie prevue aujourd'hui." in html
+    assert "Aucun rappel a traiter." in html
+    assert "Aucun devis en attente de reponse." in html
+
+
 # --- Confidentialite : aucun appel externe dans le code metier --------------
 
 def test_aucun_appel_externe_dans_le_code():
